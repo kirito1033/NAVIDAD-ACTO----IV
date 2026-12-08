@@ -10,6 +10,11 @@ import * as THREE from 'three';
   };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
 
+  /* ---------- Datos de los creditos (editar aqui) ---------- */
+  var PROTAGONISTAS = [{ nombre: 'Cristian', edad: 22 }, { nombre: 'Leidy', edad: 31 }];
+  // Fecha en que empezo la relacion: año, mes (0 = enero, 7 = agosto), dia
+  var INICIO = new Date(2026, 7, 24, 0, 0, 0, 0);
+
   var REGALOS = [
     'Un abrazo largo, de esos que arreglan el día.',
     'Un cupón válido por una noche de películas y chocolate caliente.',
@@ -22,7 +27,6 @@ import * as THREE from 'three';
     'Una pregunta: ¿cuál es tu recuerdo favorito de esta Navidad?',
     'Un secreto: la luz del árbol brilla más cuando estás cerca.'
   ];
-  var FRASES = ['¡Feliz Navidad!', '¡Bailemos juntos!', '¡Qué bonita noche!', '¡Gracias por venir!', '¡Un baile para ti!'];
 
   /* ---------- Limpieza de emojis en la interfaz ---------- */
   function esEmoji(cp) {
@@ -49,6 +53,22 @@ import * as THREE from 'three';
         else m.addedNodes.forEach(limpiarNodo);
       });
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  /* ---------- Estilos de los creditos ---------- */
+  function estilosCreditos() {
+    var s = document.createElement('style');
+    s.textContent = '.nvx-ancha{max-width:540px!important}.nvx-cred{text-align:center}' +
+      '.nvx-etq{color:#ffd36b;font-size:11px;letter-spacing:.25em;margin:14px 0 6px}' +
+      '.nvx-nombres{font:400 30px Georgia,serif;color:#fff4dc;margin:0}' +
+      '.nvx-edades{font-size:14px;color:#cfd8ee;margin:6px 0}' +
+      '.nvx-contador{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}' +
+      '.nvx-cuadro{background:#14204a;border:1px solid rgba(255,211,107,.35);border-radius:12px;padding:8px 4px}' +
+      '.nvx-num{display:block;font:700 26px Georgia,serif;color:#ffe9b0;font-variant-numeric:tabular-nums}' +
+      '.nvx-lab{display:block;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#9fb0d0}' +
+      '.nvx-curio{list-style:none;padding:0;margin:8px 0 0;text-align:left;font-size:13px;line-height:1.5;color:#dfe6f5}' +
+      '.nvx-curio li{padding:7px 0;border-top:1px solid rgba(255,255,255,.1)}';
+    document.head.appendChild(s);
   }
 
   /* ---------- Confeti, estrellas y ventanas ---------- */
@@ -136,6 +156,90 @@ import * as THREE from 'three';
     var s = Math.floor((obj - n) / 1000);
     var dd = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
     return 'Faltan ' + dd + 'd ' + hh + 'h ' + mm + 'm ' + ss + 's';
+  }
+
+  /* ---------- Creditos con contador en vivo ---------- */
+  var nf = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+  var nf4 = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  function pad(n, l) { return String(n).padStart(l || 2, '0'); }
+
+  function diferencia(ini, ahora) {
+    if (ahora < ini) return { m: 0, d: 0, h: 0, mi: 0, s: 0, ms: 0 };
+    var m = (ahora.getFullYear() - ini.getFullYear()) * 12 + (ahora.getMonth() - ini.getMonth());
+    var ref = new Date(ini.getFullYear(), ini.getMonth() + m, ini.getDate(), 0, 0, 0, 0);
+    if (ref > ahora) { m--; ref = new Date(ini.getFullYear(), ini.getMonth() + m, ini.getDate(), 0, 0, 0, 0); }
+    var r = ahora - ref;
+    return { m: m, d: Math.floor(r / 864e5), h: Math.floor(r % 864e5 / 36e5), mi: Math.floor(r % 36e5 / 6e4), s: Math.floor(r % 6e4 / 1e3), ms: r % 1e3 };
+  }
+  var cacheSab = { dia: -1, n: 0 };
+  function sabados(T, ahora) {
+    var dias = Math.floor(T / 864e5);
+    if (cacheSab.dia !== dias) {
+      var n = 0;
+      for (var i = 0; i <= dias; i++) {
+        var f = new Date(INICIO.getFullYear(), INICIO.getMonth(), INICIO.getDate() + i);
+        if (f.getDay() === 6 && f <= ahora) n++;
+      }
+      cacheSab = { dia: dias, n: n };
+    }
+    return cacheSab.n;
+  }
+  function proximoMes(ahora) {
+    var c = new Date(ahora.getFullYear(), ahora.getMonth(), INICIO.getDate());
+    if (c <= ahora) c = new Date(ahora.getFullYear(), ahora.getMonth() + 1, INICIO.getDate());
+    return c;
+  }
+  function fechaLarga(f) { return f.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }); }
+
+  function abrirCreditos() {
+    var d = el('div', 'nvx-cred');
+    d.appendChild(el('p', 'nvx-etq', 'PROTAGONISTAS'));
+    d.appendChild(el('p', 'nvx-nombres', PROTAGONISTAS.map(function (p) { return p.nombre; }).join(' y ')));
+    d.appendChild(el('p', 'nvx-edades', 'Edad actual: ' + PROTAGONISTAS.map(function (p) { return p.nombre + ' ' + p.edad + ' años'; }).join('  ·  ')));
+    d.appendChild(el('p', 'nvx-peq', 'Juntos desde el ' + fechaLarga(INICIO)));
+
+    var cont = el('div', 'nvx-contador'), nums = {};
+    [['m', 'Meses'], ['d', 'Días'], ['h', 'Horas'], ['mi', 'Minutos'], ['s', 'Segundos'], ['ms', 'Milésimas']].forEach(function (c) {
+      var box = el('div', 'nvx-cuadro'), n = el('span', 'nvx-num', '0');
+      box.appendChild(n); box.appendChild(el('span', 'nvx-lab', c[1]));
+      cont.appendChild(box); nums[c[0]] = n;
+    });
+    d.appendChild(cont);
+    var aviso = el('p', 'nvx-peq', ''); d.appendChild(aviso);
+
+    d.appendChild(el('p', 'nvx-etq', 'CURIOSIDADES'));
+    var ul = el('ul', 'nvx-curio');
+    var curiosidades = [
+      function (T) { return 'La Tierra giró sobre su propio eje ' + nf4.format(T / 86164090.5) + ' veces desde que empezaron.'; },
+      function (T) { return 'Dieron ' + nf4.format(T / (365.256363 * 864e5)) + ' de vuelta alrededor del Sol, unos ' + nf.format(T / 1000 * 29.78) + ' km recorridos juntos por el espacio.'; },
+      function (T) { return 'La Luna completó ' + nf4.format(T / (29.530588 * 864e5)) + ' ciclos de luna nueva a luna nueva.'; },
+      function (T) { return 'Sus corazones han latido unas ' + nf.format(T / 6e4 * 70 * 2) + ' veces entre los dos (70 por minuto cada uno).'; },
+      function (T) { return 'Han respirado cerca de ' + nf.format(T / 6e4 * 16 * 2) + ' veces compartiendo el mismo aire.'; },
+      function (T, ah) { return 'Han visto ' + nf.format(Math.floor(T / 864e5)) + ' amaneceres y ' + nf.format(sabados(T, ah)) + ' sábados juntos.'; },
+      function (T) { return 'Equivale a ' + nf.format(T / 21e4) + ' canciones de tres minutos y medio.'; },
+      function (T) { return 'En total: ' + nf.format(T / 864e5) + ' días, ' + nf.format(T / 36e5) + ' horas, ' + nf.format(T / 6e4) + ' minutos o ' + nf.format(T / 1000) + ' segundos.'; },
+      function (T, ah) {
+        var p = proximoMes(ah), r = p - ah;
+        return 'Su próximo mesiversario es el ' + p.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) + ': faltan ' + Math.floor(r / 864e5) + ' d, ' + Math.floor(r % 864e5 / 36e5) + ' h, ' + Math.floor(r % 36e5 / 6e4) + ' min y ' + Math.floor(r % 6e4 / 1e3) + ' s.';
+      }
+    ];
+    var items = curiosidades.map(function () { var li = el('li'); ul.appendChild(li); return li; });
+    d.appendChild(ul);
+
+    modal('Créditos', d);
+    modalEl.firstChild.classList.add('nvx-ancha');
+    confeti(80);
+
+    function tic() {
+      if (!document.body.contains(d)) return;
+      var ahora = new Date(), T = Math.max(0, ahora - INICIO), df = diferencia(INICIO, ahora);
+      nums.m.textContent = df.m; nums.d.textContent = df.d; nums.h.textContent = pad(df.h);
+      nums.mi.textContent = pad(df.mi); nums.s.textContent = pad(df.s); nums.ms.textContent = pad(df.ms, 3);
+      aviso.textContent = ahora < INICIO ? 'La fecha de tu equipo es anterior al inicio de la historia.' : 'Calculado con la fecha y hora de tu equipo.';
+      for (var i = 0; i < curiosidades.length; i++) items[i].textContent = curiosidades[i](T, ahora);
+      requestAnimationFrame(tic);
+    }
+    tic();
   }
 
   /* ---------- Escena 3D: decoración central e interacción con bailarines ---------- */
@@ -256,13 +360,6 @@ import * as THREE from 'three';
       animar.push(f);
     }
 
-    function burbuja(x, y) {
-      var b = el('div', 'nvx-burbuja', FRASES[Math.floor(Math.random() * FRASES.length)]);
-      b.style.left = x + 'px'; b.style.top = y + 'px';
-      document.body.appendChild(b);
-      setTimeout(function () { b.remove(); }, 1600);
-    }
-
     function tocaBailarin(ev) {
       if (!camara) return null;
       var r = ev.target.getBoundingClientRect();
@@ -289,9 +386,7 @@ import * as THREE from 'three';
       if (Math.abs(e.clientX - d.x) > 6 || Math.abs(e.clientY - d.y) > 6 || Date.now() - d.t > 500) return;
       var p = tocaBailarin(e);
       if (!p) return;
-      chispas(p); burbuja(e.clientX, e.clientY);
-      var n = store.get('bailes', 0) + 1; store.set('bailes', n);
-      if (n % 5 === 0) confeti(70);
+      chispas(p); abrirCreditos();
     }, true);
   }
 
@@ -308,6 +403,7 @@ import * as THREE from 'three';
 
   /* ---------- Panel ---------- */
   function iniciar() {
+    estilosCreditos();
     var p = el('div'); p.id = 'nvx-panel'; p.hidden = true;
     var c = el('div', 'nvx-cuenta'); p.appendChild(c);
     [['regalo', 'Regalo sorpresa'], ['deseo', 'Pedir un deseo']].forEach(function (a) {
