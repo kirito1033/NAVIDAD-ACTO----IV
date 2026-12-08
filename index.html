@@ -4,15 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Navidad 3D</title>
+<meta name="description" content="Una noche de nieve y luces: decora el árbol, arma el pesebre y comparte la Navidad en 3D.">
 <meta name="theme-color" content="#050a1a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Navidad 3D · Un pequeño mundo de luz">
+<meta property="og:description" content="Decora el árbol, arma el pesebre y vive una Navidad interactiva.">
+<meta property="og:url" content="https://kirito1033.github.io/NAVIDAD-ACTO----IV/">
+<meta property="og:image" content="https://kirito1033.github.io/NAVIDAD-ACTO----IV/img/preview.jpg">
+<meta property="og:locale" content="es_CO">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/mensajes.css">
 <link rel="stylesheet" href="css/extras.css">
+<link rel="stylesheet" href="css/mejoras.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 </head>
 <body>
+<noscript><div class="nv-noscript"><p>Esta Navidad 3D necesita JavaScript. Actívalo en tu navegador para verla. 🎄</p></div></noscript>
 
 <section id="intro" class="nv-inicio" aria-labelledby="nv-titulo">
   <div class="nv-nieve" aria-hidden="true"></div>
@@ -20,7 +31,10 @@
 
   <header class="nv-barra">
     <div class="nv-marca"><span>Navidad<small>UN PEQUEÑO MUNDO DE LUZ</small></span></div>
-    <button id="nv-pantalla" class="nv-texto" type="button">Pantalla completa</button>
+    <div class="nv-acciones">
+      <button id="nv-musica" class="nv-texto" type="button" aria-pressed="false" hidden>Música</button>
+      <button id="nv-pantalla" class="nv-texto" type="button">Pantalla completa</button>
+    </div>
   </header>
 
   <div class="nv-contenido">
@@ -28,10 +42,12 @@
     <h1 id="nv-titulo">Feliz Navidad<em>para ti.</em></h1>
     <p class="nv-desc">Esta noche el invierno huele a chocolate caliente y las luces brillan un poco más.
 Decora el árbol, arma el pesebre y recuerda que lo mejor de la Navidad es compartirla contigo.</p>
+    <p id="nv-cuenta" class="nv-cuenta"></p>
     <button id="nv-entrar" class="nv-principal" type="button"><span>Entrar a la Navidad</span><span class="nv-flecha" aria-hidden="true">→</span></button>
     <div class="nv-enlaces">
       <button id="nv-ver-msg" class="nv-texto" type="button" aria-expanded="false">Un mensaje</button>
       <button id="nv-ver-ayuda" class="nv-texto" type="button" aria-expanded="false">Cómo jugar</button>
+      <button id="nv-ver-qr" class="nv-texto" type="button" aria-expanded="false">Compartir (QR)</button>
     </div>
     <p class="nv-pista">Sin prisa. Tómate tu tiempo para armarlo a tu manera.</p>
   </div>
@@ -55,59 +71,37 @@ Decora el árbol, arma el pesebre y recuerda que lo mejor de la Navidad es compa
         <li>La pantalla gigante reproduce solo los videos de la carpeta videos.</li>
       </ul>
     </div>
+    <div id="nv-qr" class="nv-qr" hidden>
+      <img src="img/qr.svg" alt="Código QR que abre la Navidad 3D" width="200" height="200">
+      <p>Escanéalo con la cámara del celular.</p>
+    </div>
     <span class="nv-final" aria-hidden="true">CON CARIÑO, PARA TI</span>
   </aside>
 
   <footer class="nv-pie"><p>ARRASTRA PARA MIRAR &nbsp;/&nbsp; RUEDA PARA ACERCAR</p><span><span class="nv-linea" aria-hidden="true"></span> UNA NOCHE DE NIEVE Y LUCES</span></footer>
 </section>
 
-<div id="loading"><div class="spin"></div><p>Preparando la Navidad…</p></div>
+<div id="loading"><div class="spin"></div><p>Preparando la Navidad…</p><div class="nv-barra-carga" role="progressbar" aria-label="Progreso de carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="nv-barra-fill"></i></div><small id="nv-barra-pct">0%</small></div>
 <div id="ui" style="display:none">
   <h1>Feliz Navidad</h1>
   <p>Arrastra para rotar · Rueda para zoom · Toca la casa para armar el pesebre</p>
   <div class="row">
-    <button id="btnPes" class="pes">Armar pesebre</button>
-    <button id="btnDeco">Decorar árbol</button>
-    <button id="btnRotate">Auto-rotar</button>
-    <button id="btnLights">Luces</button>
-    <button id="btnBloom">Brillo</button>
-    <button id="btnFull">Pantalla completa</button>
+    <button id="btnPes" class="pes" aria-label="Armar pesebre">Armar pesebre</button>
+    <button id="btnDeco" aria-label="Decorar árbol">Decorar árbol</button>
+    <button id="btnRotate" aria-label="Activar o desactivar auto-rotación">Auto-rotar</button>
+    <button id="btnLights" aria-label="Encender o apagar luces">Luces</button>
+    <button id="btnBloom" aria-label="Activar o desactivar brillo">Brillo</button>
+    <button id="btnFull" aria-label="Pantalla completa">Pantalla completa</button>
   </div>
-  <label>Nieve <input id="rngSnow" type="range" min="0" max="1" step="0.05" value="1"></label>
+  <label>Nieve <input id="rngSnow" type="range" min="0" max="1" step="0.05" value="1" aria-label="Cantidad de nieve"></label>
 </div>
 
 <script type="module" src="js/main.js"></script>
 <script src="js/mensajes.js"></script>
 <script type="module" src="js/extras.js"></script>
-<script>
-(function(){
-  var intro=document.getElementById('intro'),tar=document.getElementById('nv-tarjeta');
-  var msg=document.getElementById('nv-msg'),ayu=document.getElementById('nv-ayuda');
-  var bM=document.getElementById('nv-ver-msg'),bA=document.getElementById('nv-ver-ayuda');
-  var nieve=intro.querySelector('.nv-nieve');
-  var msgHTML=msg.innerHTML,tit0=document.getElementById('nv-tit2').textContent,etq0=document.getElementById('nv-etq').textContent;
-  for(var i=0;i<60;i++){var s=document.createElement('i');
-    s.style.left=Math.random()*100+'%';
-    s.style.animationDuration=(6+Math.random()*10)+'s';
-    s.style.animationDelay=(-Math.random()*14)+'s';
-    var z=2+Math.random()*4;s.style.width=s.style.height=z+'px';
-    s.style.opacity=.3+Math.random()*.6;nieve.appendChild(s);}
-  function abrir(modo){
-    var esMsg=modo==='msg';
-    msg.hidden=!esMsg;ayu.hidden=esMsg;
-    document.getElementById('nv-tit2').textContent=esMsg?tit0:'Cómo armar tu Navidad';document.getElementById('nv-etq').textContent=esMsg?etq0:'GUÍA RÁPIDA';
-    tar.hidden=false;bM.setAttribute('aria-expanded',esMsg);bA.setAttribute('aria-expanded',!esMsg);
-  }
-  bM.onclick=function(){abrir('msg')};
-  bA.onclick=function(){abrir('ayuda')};
-  document.getElementById('nv-cerrar').onclick=function(){tar.hidden=true};
-  document.getElementById('nv-pantalla').onclick=function(){
-    if(document.fullscreenElement)document.exitFullscreen();
-    else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();};
-  document.getElementById('nv-entrar').onclick=function(){
-    intro.classList.add('nv-salir');
-    setTimeout(function(){intro.remove()},900);};
-})();
-</script>
+<script src="js/intro.js"></script>
+<script src="js/musica.js"></script>
+<script src="js/cuenta.js"></script>
+<script src="js/carga.js"></script>
 </body>
 </html>
