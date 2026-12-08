@@ -427,7 +427,7 @@ import * as THREE from 'three';
     });
   }
 
-  /* Decora los espacios vacios del escenario: arboles pequenos, farolas, gruesos de nieve, regalos, munecos y caminos de luces */
+  /* Decora los espacios vacios del escenario: arboles pequenos, farolas, montones de nieve, regalos, munecos y caminos de luces */
   function decorarEspacios(scene) {
     var rnd = mulberry32(20261232);
     var Mx = new THREE.Matrix4(), Q = new THREE.Quaternion(), Pv = new THREE.Vector3(), Sv = new THREE.Vector3(), E = new THREE.Euler();
@@ -456,7 +456,6 @@ import * as THREE from 'three';
       return out;
     }
 
-    // Caminos de luces desde el centro hacia cada punto de interes
     function camino(dest, fin) {
       var len = Math.hypot(dest.x, dest.z), dx = dest.x / len, dz = dest.z / len, px = -dz, pz = dx;
       for (var r = 12; r < fin; r += 2.4) {
@@ -477,7 +476,6 @@ import * as THREE from 'three';
       });
     }
 
-    // Arboles navidenos pequenos con adornos
     var ar = colocar(34, 7), NT = ar.length;
     if (NT) {
       var verde = MS(0x1f6a30, { emissive: 0x0a2a10, emissiveIntensity: 0.5 });
@@ -501,7 +499,6 @@ import * as THREE from 'three';
       });
     }
 
-    // Farolas con halo
     var fa = colocar(16, 12), NF = fa.length;
     if (NF) {
       var poste = inst(new THREE.CylinderGeometry(0.06, 0.09, 2.4, 6), MS(0x23252c, { metalness: 0.5 }), NF);
@@ -520,14 +517,12 @@ import * as THREE from 'three';
       });
     }
 
-    // Montones de nieve y rocas
     var ro = colocar(26, 4), NR = ro.length;
     if (NR) {
       var rocas = inst(new THREE.IcosahedronGeometry(1, 0), MS(0xdfe8ff, { roughness: 1 }), NR);
       ro.forEach(function (p, i) { var a = 0.5 + rnd() * 1.1; setM(rocas, i, p.x, p.y + a * 0.12, p.z, a, a * 0.6, a * (0.8 + rnd() * 0.5), rnd() * 6.28); });
     }
 
-    // Grupos de regalos
     var gr = colocar(10, 8), NG = gr.length * 3;
     if (NG) {
       var caja = inst(new THREE.BoxGeometry(1, 1, 1), MS(0xffffff, { roughness: 0.5 }), NG);
@@ -548,7 +543,6 @@ import * as THREE from 'three';
       });
     }
 
-    // Munecos de nieve (copias del existente) y bastones gigantes
     var base = window.__muneco;
     if (base) {
       colocar(5, 10).forEach(function (p) {
@@ -564,7 +558,7 @@ import * as THREE from 'three';
   }
 
   function bailarines(scene) {
-    var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), wp = new THREE.Vector3();
+    var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), wp = new THREE.Vector3(), ws = new THREE.Vector3(), sz = new THREE.Vector3();
 
     function chispas(p) {
       var N = 36, pos = new Float32Array(N * 3), vel = [];
@@ -589,22 +583,31 @@ import * as THREE from 'three';
       animar.push(f);
     }
 
+    // Mallas pequenas (cuerpo, cabeza, ropa) cercanas a la pista de baile. No depende de la altura del terreno.
+    function candidatos() {
+      var cand = [];
+      scene.traverse(function (o) {
+        if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry || o.name === 'nvx-decoracion') return;
+        o.getWorldPosition(wp);
+        var dx = wp.x - DANCE.x, dz = wp.z - DANCE.z;
+        if (dx * dx + dz * dz > 64) return;
+        var g = o.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        if (!g.boundingBox) return;
+        g.boundingBox.getSize(sz); o.getWorldScale(ws);
+        var mayor = Math.max(sz.x * ws.x, sz.y * ws.y, sz.z * ws.z);
+        if (mayor < 3.5) cand.push(o);
+      });
+      return cand;
+    }
+
     function tocaBailarin(ev) {
       if (!camara) return null;
       var r = ev.target.getBoundingClientRect();
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camara);
-      var cand = [];
-      scene.traverse(function (o) {
-        if (o.isMesh && !o.isInstancedMesh && o.visible) {
-          o.getWorldPosition(wp);
-          var dx = wp.x - DANCE.x, dz = wp.z - DANCE.z;
-          if (dx * dx + dz * dz < 49 && wp.y > groundY(wp.x, wp.z) + 0.3) cand.push(o);
-        }
-      });
-      var hits = ray.intersectObjects(cand, false);
-      for (var i = 0; i < hits.length; i++) { var pt = hits[i].point; if (pt.y > groundY(pt.x, pt.z) + 0.2) return pt; }
-      return null;
+      var hits = ray.intersectObjects(candidatos(), false);
+      return hits.length ? hits[0].point : null;
     }
 
     var down = null;
