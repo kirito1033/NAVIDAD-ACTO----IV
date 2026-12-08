@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navidad 3D</title>
+<meta name="theme-color" content="#050a1a">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/mensajes.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+
+<section id="intro" class="nv-inicio" aria-labelledby="nv-titulo">
+  <div class="nv-nieve" aria-hidden="true"></div>
+  <div class="nv-vigneta" aria-hidden="true"></div>
+
+  <header class="nv-barra">
+    <div class="nv-marca"><span class="nv-simbolo" aria-hidden="true">★</span><span>Navidad<small>UN PEQUEÑO MUNDO DE LUZ</small></span></div>
+    <button id="nv-pantalla" class="nv-texto" type="button">Pantalla completa <span aria-hidden="true">↗</span></button>
+  </header>
+
+  <div class="nv-contenido">
+    <p class="nv-sobre"><span class="nv-linea" aria-hidden="true"></span>UNA NOCHE MUY ESPECIAL</p>
+    <h1 id="nv-titulo">Feliz Navidad<em>para ti.</em></h1>
+    <p class="nv-desc">Esta noche el invierno huele a chocolate caliente y las luces brillan un poco más.
+Decora el árbol, arma el pesebre y recuerda que lo mejor de la Navidad es compartirla contigo.</p>
+    <button id="nv-entrar" class="nv-principal" type="button"><span>Entrar a la Navidad</span><span class="nv-flecha" aria-hidden="true">→</span></button>
+    <div class="nv-enlaces">
+      <button id="nv-ver-msg" class="nv-texto" type="button" aria-expanded="false">Un mensaje <span aria-hidden="true">♡</span></button>
+      <button id="nv-ver-ayuda" class="nv-texto" type="button" aria-expanded="false">Cómo jugar <span aria-hidden="true">＋</span></button>
+    </div>
+    <p class="nv-pista">Sin prisa. Tómate tu tiempo para armarlo a tu manera.</p>
+  </div>
+
+  <aside id="nv-tarjeta" class="nv-tarjeta" hidden>
+    <button id="nv-cerrar" class="nv-cerrar" type="button" aria-label="Cerrar">×</button>
+    <span class="nv-etiqueta" id="nv-etq">PARA ALGUIEN MUY ESPECIAL</span>
+    <h2 id="nv-tit2">Que esta Navidad brille contigo</h2>
+    <div class="nv-sep" aria-hidden="true"></div>
+    <div id="nv-msg">
+      <p>Gracias por hacer los días más bonitos. Ojalá esta Navidad llegue con paz, risas, abrazos largos y muchas cosas buenas.</p>
+      <p>Y si algún día el mundo se siente frío, recuerda que siempre hay una luz encendida para ti.</p>
+    </div>
+    <div id="nv-ayuda" hidden>
+      <ul>
+        <li>Paso 1: decora el árbol eligiendo adornos y haciendo clic sobre él.</li>
+        <li>Paso 2: toca la casa para abrirla y armar el pesebre.</li>
+        <li>Arrastra para girar la vista y usa la rueda (o pellizca) para acercar.</li>
+        <li>El botón 💌 Mensajes tiene frases de Navidad y te deja crear el tuyo.</li>
+      </ul>
+    </div>
+    <span class="nv-final" aria-hidden="true">CON CARIÑO, PARA TI</span>
+  </aside>
+
+  <footer class="nv-pie"><p>ARRASTRA PARA MIRAR &nbsp;/&nbsp; RUEDA PARA ACERCAR</p><span><span class="nv-linea" aria-hidden="true"></span> UNA NOCHE DE NIEVE Y LUCES</span></footer>
+</section>
+
+<div id="loading"><div class="spin"></div><p>Preparando la Navidad…</p></div>
+<div id="ui" style="display:none">
+  <h1>🎄 Feliz Navidad 🎅</h1>
+  <p>Arrastra para rotar · Rueda para zoom · Toca la casa 🏠 para armar el pesebre</p>
+  <div class="row">
+    <button id="btnPes" class="pes">🏠 Armar pesebre</button>
+    <button id="btnDeco">🎄 Decorar árbol</button>
+    <button id="btnRotate">🔄 Auto-rotar</button>
+    <button id="btnLights">💡 Luces</button>
+    <button id="btnBloom">✨ Brillo</button>
+    <button id="btnFull">⛶ Pantalla completa</button>
+  </div>
+  <label>❄️ Nieve <input id="rngSnow" type="range" min="0" max="1" step="0.05" value="1"></label>
+</div>
+
+<script type="module" src="js/main.js"></script>
+<script src="js/mensajes.js"></script>
+<script>
+(function(){
+  var intro=document.getElementById('intro'),tar=document.getElementById('nv-tarjeta');
+  var msg=document.getElementById('nv-msg'),ayu=document.getElementById('nv-ayuda');
+  var bM=document.getElementById('nv-ver-msg'),bA=document.getElementById('nv-ver-ayuda');
+  var nieve=intro.querySelector('.nv-nieve');
+  var msgHTML=msg.innerHTML,tit0=document.getElementById('nv-tit2').textContent,etq0=document.getElementById('nv-etq').textContent;
+  for(var i=0;i<60;i++){var s=document.createElement('i');
+    s.style.left=Math.random()*100+'%';
+    s.style.animationDuration=(6+Math.random()*10)+'s';
+    s.style.animationDelay=(-Math.random()*14)+'s';
+    var z=2+Math.random()*4;s.style.width=s.style.height=z+'px';
+    s.style.opacity=.3+Math.random()*.6;nieve.appendChild(s);}
+  function abrir(modo){
+    var esMsg=modo==='msg';
+    msg.hidden=!esMsg;ayu.hidden=esMsg;
+    document.getElementById('nv-tit2').textContent=esMsg?tit0:'Cómo armar tu Navidad';document.getElementById('nv-etq').textContent=esMsg?etq0:'GUÍA RÁPIDA';
+    tar.hidden=false;bM.setAttribute('aria-expanded',esMsg);bA.setAttribute('aria-expanded',!esMsg);
+  }
+  bM.onclick=function(){abrir('msg')};
+  bA.onclick=function(){abrir('ayuda')};
+  document.getElementById('nv-cerrar').onclick=function(){tar.hidden=true};
+  document.getElementById('nv-pantalla').onclick=function(){
+    if(document.fullscreenElement)document.exitFullscreen();
+    else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();};
+  document.getElementById('nv-entrar').onclick=function(){
+    intro.classList.add('nv-salir');
+    setTimeout(function(){intro.remove()},900);};
+})();
+</script>
+</body>
+</html>

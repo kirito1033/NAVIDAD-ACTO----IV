@@ -1,0 +1,68 @@
+/* ===== Mensajes con objetos animados ===== */
+#mxFab{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;gap:6px;align-items:center;padding:9px 14px;border:1px solid rgba(255,255,255,.6);border-radius:22px;background:rgba(179,18,27,.85);color:#fff;font:inherit;font-size:.85rem;cursor:pointer;backdrop-filter:blur(6px);transition:.2s}
+#mxFab:hover{filter:brightness(1.2)}
+#mxModal{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,22,.78);backdrop-filter:blur(6px)}
+#mxModal[hidden],#mxVistaObj[hidden],#mxVistaCrear[hidden],.mx-escena[hidden],.mx-carta[hidden]{display:none}
+.mx-panel{position:relative;width:min(520px,100%);max-height:92dvh;overflow:auto;padding:32px 26px 24px;border:1px solid rgba(255,211,107,.4);border-radius:18px;background:linear-gradient(145deg,#14204a,#080e22);color:#fff4dc;box-shadow:0 25px 70px rgba(0,0,0,.6);user-select:text}
+.mx-etq{color:#ffd36b;font-size:.68rem;font-weight:700;letter-spacing:.25em}
+.mx-panel h2{margin:10px 0 14px;font:400 1.7rem Georgia,serif}
+.mx-x{position:absolute;top:6px;right:10px;width:44px;height:44px;border:0;background:none;color:#fff4dc;font-size:1.8rem;cursor:pointer}
+.mx-tabs{display:flex;gap:8px;margin-bottom:14px}
+.mx-tabs button,.mx-fila button{padding:8px 14px;border:1px solid rgba(255,255,255,.3);border-radius:14px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:.82rem;cursor:pointer}
+.mx-tabs button.on{background:#b3121b;border-color:#fff}
+.mx-tabs button:hover,.mx-fila button:hover{background:rgba(255,255,255,.2)}
+.mx-ayuda{margin:0 0 12px;color:#cfd8ee;font-size:.85rem}
+.mx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mx-obj{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px 8px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:rgba(255,255,255,.06);color:#fff;font:inherit;cursor:pointer;transition:transform .15s,background .15s}
+.mx-obj:hover{transform:translateY(-3px) scale(1.05);background:rgba(255,255,255,.16)}
+.mx-emo{font-size:2rem;line-height:1.1}
+.mx-obj small{font-size:.65rem;opacity:.8}
+.mx-obj.abierto{border-color:rgba(255,211,107,.6)}
+.mx-obj.abierto::after{content:"✓";position:absolute;top:3px;right:6px;color:#ffd36b;font-size:.7rem}
+.mx-cuenta{margin:12px 0 0;color:#9fb0d0;font-size:.78rem}
+.mx-escena{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;border-radius:18px;background:linear-gradient(145deg,#14204aF2,#080e22F8);overflow:hidden}
+.mx-grande{font-size:7rem;line-height:1;filter:drop-shadow(0 8px 25px rgba(255,200,100,.5))}
+.mx-parts{position:absolute;left:50%;top:38%;width:0;height:0;pointer-events:none}
+.mx-parts i{position:absolute;font-style:normal;font-size:1.3rem;opacity:0;animation:mx-vuela 1.2s ease-out var(--dl) forwards}
+@keyframes mx-vuela{0%{opacity:1;transform:translate(0,0) scale(.4)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.3) rotate(200deg)}}
+.mx-carta{position:relative;margin-top:14px;padding:22px;border:1px solid rgba(255,211,107,.45);border-radius:16px;background:rgba(255,255,255,.07);text-align:center;max-width:100%}
+.mx-carta p{margin:0 0 16px;font:italic 1.2rem/1.6 Georgia,serif;color:#fff4dc;min-height:3.2em}
+.mx-fila{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#mxVistaCrear label{display:block;margin-bottom:12px;color:#cfd8ee;font-size:.78rem}
+#mxVistaCrear input,#mxVistaCrear textarea{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:.9rem;resize:vertical;user-select:text}
+/* Animación del objeto (una por mensaje) */
+.mx-grande{animation-duration:1.1s;animation-fill-mode:forwards;animation-timing-function:ease-in-out}
+.mx-grande.a0{animation-name:oA0}.mx-grande.a1{animation-name:oA1}.mx-grande.a2{animation-name:oA2}.mx-grande.a3{animation-name:oA3}
+.mx-grande.a4{animation-name:oA4}.mx-grande.a5{animation-name:oA5}.mx-grande.a6{animation-name:oA6}.mx-grande.a7{animation-name:oA7}
+.mx-grande.a8{animation-name:oA8}.mx-grande.a9{animation-name:oA9}.mx-grande.a10{animation-name:oA10}.mx-grande.a11{animation-name:oA11}
+@keyframes oA0{0%{transform:scale(.3)}30%{transform:scale(1) rotate(-12deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-12deg)}75%{transform:scale(1.25) rotate(0)}100%{transform:scale(.8) translateY(-10px)}}
+@keyframes oA1{0%{transform:scale(.5) rotate(0)}25%{transform:rotate(35deg)}50%{transform:rotate(-35deg)}75%{transform:rotate(20deg)}100%{transform:scale(.8) rotate(0)}}
+@keyframes oA2{0%{transform:scale(.2) rotate(0);opacity:0}60%{transform:scale(1.5) rotate(360deg);opacity:1}100%{transform:scale(.8) rotate(360deg)}}
+@keyframes oA3{0%{transform:perspective(400px) rotateY(0) scale(.5)}50%{transform:perspective(400px) rotateY(180deg) scale(1.2)}100%{transform:perspective(400px) rotateY(360deg) scale(.8)}}
+@keyframes oA4{0%{transform:translateY(120px) scale(.4)}40%{transform:translateY(-40px) scale(1.1)}60%{transform:translateY(0)}80%{transform:translateY(-15px)}100%{transform:translateY(0) scale(.8)}}
+@keyframes oA5{0%{transform:scale(.4) skewX(0)}25%{transform:skewX(15deg) scale(1.1)}50%{transform:skewX(-15deg)}75%{transform:skewX(8deg)}100%{transform:skewX(0) scale(.8)}}
+@keyframes oA6{0%{transform:translateY(-140px) rotate(-30deg)}50%{transform:translateY(0) rotate(15deg)}70%{transform:rotate(-10deg)}100%{transform:rotate(0) scale(.8)}}
+@keyframes oA7{0%{transform:scale(.6);filter:brightness(.5)}25%{filter:brightness(2)}40%{filter:brightness(.8)}60%{filter:brightness(2.2) drop-shadow(0 0 30px gold)}100%{transform:scale(.85);filter:brightness(1.4)}}
+@keyframes oA8{0%{transform:scale(.3) rotate(0)}100%{transform:scale(.8) rotate(720deg)}}
+@keyframes oA9{0%{transform:translateY(-150px) rotate(0);opacity:0}60%{transform:translateY(10px) rotate(540deg);opacity:1}100%{transform:translateY(0) rotate(720deg) scale(.8)}}
+@keyframes oA10{0%{transform:translateX(-200px) scale(.8)}30%{transform:translate(-80px,-80px)}60%{transform:translate(40px,-80px)}80%{transform:translate(0,0) scale(1.1)}100%{transform:scale(.8)}}
+@keyframes oA11{0%{transform:translateX(200px) scale(.4);opacity:0}60%{transform:translateX(-20px) scale(1.2);opacity:1}100%{transform:translateX(0) scale(.8)}}
+/* Animación del mensaje (una por mensaje) */
+.mx-carta{animation-duration:.8s;animation-fill-mode:both}
+.mx-carta.r0{animation-name:mA0}.mx-carta.r1{animation-name:mA1}.mx-carta.r2{animation-name:mA2}.mx-carta.r3{animation-name:mA3}
+.mx-carta.r4{animation-name:mA4}.mx-carta.r5{animation-name:mA5}.mx-carta.r6{animation-name:mA6}.mx-carta.r7{animation-name:mA7}
+.mx-carta.r8{animation-name:mA8}.mx-carta.r9{animation-name:mA9}.mx-carta.r10{animation-name:mA10}.mx-carta.r11{animation-name:mA11}
+@keyframes mA0{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes mA1{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.08)}to{opacity:1;transform:scale(1)}}
+@keyframes mA2{from{opacity:0;transform:perspective(600px) rotateX(-90deg)}to{opacity:1;transform:perspective(600px) rotateX(0)}}
+@keyframes mA3{from{opacity:0;transform:translateX(-90px)}to{opacity:1;transform:none}}
+@keyframes mA4{from{opacity:0;transform:translateX(90px)}to{opacity:1;transform:none}}
+@keyframes mA5{from{opacity:0;transform:rotate(-15deg) scale(.5)}to{opacity:1;transform:none}}
+@keyframes mA6{0%{opacity:0;transform:translateY(-120px)}60%{opacity:1;transform:translateY(12px)}80%{transform:translateY(-6px)}100%{transform:none}}
+@keyframes mA7{from{opacity:0;filter:blur(14px)}to{opacity:1;filter:blur(0)}}
+@keyframes mA8{from{opacity:0;transform:perspective(600px) rotateY(90deg)}to{opacity:1;transform:perspective(600px) rotateY(0)}}
+@keyframes mA9{from{opacity:0;transform:skewY(10deg) translateY(40px)}to{opacity:1;transform:none}}
+@keyframes mA10{0%{opacity:0;transform:scale(0)}55%{transform:scale(1.15)}75%{transform:scale(.95)}100%{opacity:1;transform:scale(1)}}
+@keyframes mA11{from{opacity:0}to{opacity:1}}
+@media(max-width:600px){#mxFab span{display:none}#mxFab{bottom:150px}.mx-grid{grid-template-columns:repeat(3,1fr)}.mx-grande{font-size:5.5rem}}
+@media(prefers-reduced-motion:reduce){.mx-grande,.mx-carta,.mx-parts i{animation-duration:.01s!important}}
