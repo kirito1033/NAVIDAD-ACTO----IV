@@ -1,0 +1,11 @@
+.nv-acciones{display:flex;gap:12px;align-items:center}
+.nv-cuenta{margin:14px 0 0;font-size:.95rem;letter-spacing:.04em;opacity:.9}
+.nv-barra-carga{width:min(260px,70vw);height:6px;margin:14px auto 6px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+.nv-barra-carga i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd27a,#ff6b6b);transition:width .25s ease}
+#loading small{display:block;text-align:center;opacity:.8;font-size:12px}
+.nv-qr{text-align:center}
+.nv-qr img{width:200px;max-width:70%;height:auto;border-radius:12px}
+.nv-noscript{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050a1a;color:#fff;padding:24px;text-align:center;font-family:sans-serif}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
+@media (pointer:coarse){#ui button,.nv-texto,.nv-principal{min-height:44px;min-width:44px}#ui input[type=range]{height:32px}}
+@media (prefers-reduced-motion:reduce){.nv-nieve i,.spin{animation:none!important}*{scroll-behavior:auto!important;transition-duration:.01ms!important}}
