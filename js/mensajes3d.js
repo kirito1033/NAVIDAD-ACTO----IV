@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { CONSTRUCTORES } from './objetos3d.js';
 import './objetos3d_extra.js'; // agrega los objetos 12 al 29
+import { NUEVOS } from './objetos3d_nuevos.js';
+import { optimizar, disposeObject, conSemilla, buscarLlama, parpadeo, clamp01, PALETA } from './util3d.js';
+
+// Reemplazos: 6 = buñuelos (antes media), 19 = pesebre (antes mérdago)
+Object.keys(NUEVOS).forEach(i => { CONSTRUCTORES[i] = NUEVOS[i]; });
+// Objetos que se parecían mucho a otros (cascabeles ~ campana, farol ~ bola/vela): no entran en la rotación
+const OCULTOS = new Set([22, 26]);
 
 // 30 mensajes: [título, texto]. El objeto 3D número N corresponde al mensaje número N.
 const MENSAJES = [
@@ -10,7 +17,7 @@ const MENSAJES = [
   ["La Carta", "La mejor decoración de la Navidad es la gente que quieres sentada a tu lado."],
   ["El Árbol", "Que no te falte salud, ni buena compañía, ni un motivo para sonreír cada día."],
   ["El Muñeco", "Si hoy el mundo se siente frío, recuerda que siempre hay una luz encendida para ti."],
-  ["La Media", "Feliz Navidad. Que cada deseo bonito que tienes encuentre su camino hasta ti."],
+  ["Los Buñuelos", "Que nunca falte la mesa llena, el buñuelo caliente y alguien con quien compartir la novena."],
   ["La Vela", "Que la ilusión de un niño te acompañe toda la noche y todo el año que viene."],
   ["El Bastón", "Brindo por lo vivido, por lo que viene y por quienes hacen que valga la pena."],
   ["El Copo", "Que el pesebre te recuerde lo esencial: humildad, familia y amor del bueno."],
@@ -23,7 +30,7 @@ const MENSAJES = [
   ["El Chocolate", "Hay momentos que saben a chocolate caliente: tranquilos, cálidos y compartidos. Te deseo muchos."],
   ["El Trineo", "Que este año te lleve a lugares nuevos y que siempre tengas con quién compartir el viaje."],
   ["El Ángel", "Que un ángel cuide tus pasos, ilumine tus decisiones y te regale calma cuando más la necesites."],
-  ["El Muérdago", "Bajo el muérdago se vale un abrazo, un perdón y un nuevo comienzo. Hoy elige los tres."],
+  ["El Pesebre", "Que esta noche encuentres lo esencial: un lugar donde descansar, gente que te quiera y una estrella que te guíe."],
   ["Las Luces", "Que cada luz encendida te recuerde todo lo bueno que ya tienes y lo mejor que viene."],
   ["El Globo de Nieve", "Guarda en tu memoria los momentos pequeños: son los que brillan más cuando los agitas."],
   ["Los Cascabeles", "Que tu casa suene a risas, a música y a gente querida llegando para quedarse un rato."],
@@ -36,7 +43,6 @@ const MENSAJES = [
   ["Los Regalos", "El mejor regalo es el tiempo compartido. Que este año te sobre de ese."]
 ];
 
-const clamp01 = x => Math.max(0, Math.min(1, x));
 const easeBack = x => { x = clamp01(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 
 function dibujarPanel(canvas, titulo, texto) {
@@ -82,6 +88,11 @@ export function crearMensajero({ scene, camera, groundY, pos }) {
   const HOLD_Y = 3.6, ESC = 1.4;
   const holder = new THREE.Group(); holder.position.y = HOLD_Y; holder.scale.setScalar(ESC); root.add(holder);
 
+  // Una sola luz de llama reutilizable (intensidad 0 cuando no hay llama): no cambia la cantidad de luces de la escena
+  const LLAMA_I = 7;
+  const llama = new THREE.PointLight(PALETA.llama, 0, 9, 2); holder.add(llama);
+  let llamaOn = false;
+
   const orb = new THREE.Group();
   orb.add(new THREE.Mesh(new THREE.SphereGeometry(.8, 28, 22), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb300, emissiveIntensity: .6 })));
   const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), new THREE.MeshBasicMaterial({ color: 0xffd36b, wireframe: true, transparent: true, opacity: .35, fog: false }));
@@ -117,20 +128,30 @@ export function crearMensajero({ scene, camera, groundY, pos }) {
 
   let cur = null, curT = 0, curIdx = -1, outT = -1, pend = -1, panelT = -1, panelHide = false, hov = false, bolsa = [];
   function siguienteIdx() {
-    if (!bolsa.length) { bolsa = MENSAJES.map((_, i) => i).sort(() => Math.random() - .5); if (bolsa[0] === curIdx) bolsa.push(bolsa.shift()); }
+    if (!bolsa.length) {
+      bolsa = MENSAJES.map((_, i) => i).filter(i => !OCULTOS.has(i)).sort(() => Math.random() - .5);
+      if (bolsa[0] === curIdx) bolsa.push(bolsa.shift());
+    }
     return bolsa.shift();
   }
   function limpiar() {
-    if (cur) { holder.remove(cur.g); cur.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); cur = null; }
+    if (cur) {
+      holder.add(llama); llama.position.set(0, 0, 0); llama.intensity = 0; llamaOn = false;
+      holder.remove(cur.g); disposeObject(cur.g); cur = null;
+    }
     orb.visible = false;
   }
   function crear(i) {
     limpiar();
-    const b = CONSTRUCTORES[i]();
+    const b = conSemilla(1000 + i, () => CONSTRUCTORES[i]());
     const luces = []; b.g.traverse(o => { if (o.isLight) luces.push(o); });
     luces.forEach(l => l.parent.remove(l));
+    optimizar(b.g);
     b.g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     holder.add(b.g); cur = b; curT = 0; curIdx = i;
+    b.update(0);
+    const fl = buscarLlama(b.g);
+    if (fl) { fl.add(llama); llama.position.set(0, 0, .35); llamaOn = true; }
     dibujarPanel(cv, MENSAJES[i][0], MENSAJES[i][1]); tex.needsUpdate = true;
     burst(); panelT = -.9; panelHide = false; panel.visible = true;
   }
@@ -166,9 +187,11 @@ export function crearMensajero({ scene, camera, groundY, pos }) {
         outT += dt;
         const k = clamp01(outT / .5);
         holder.scale.setScalar(Math.max(.001, ESC * (1 - k * k))); holder.rotation.y = k * 6;
+        if (llamaOn) llama.intensity *= (1 - k);
         if (k >= 1) { holder.rotation.y = 0; holder.scale.setScalar(ESC); crear(pend); outT = -1; }
       } else if (cur) {
         curT += dt; cur.update(curT, dt);
+        if (llamaOn) llama.intensity = LLAMA_I * parpadeo(curT) * clamp01((curT - .8) / .8);
       }
       if (panel.visible) {
         panel.lookAt(camera.position);
