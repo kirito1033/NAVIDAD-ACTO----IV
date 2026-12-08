@@ -1,0 +1,23 @@
+#nvx-panel{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:50;display:flex;flex-direction:column;gap:8px;align-items:stretch;max-width:170px}
+#nvx-panel[hidden]{display:none}
+.nvx-cuenta{background:rgba(5,10,26,.72);color:#ffd36b;border:1px solid rgba(255,211,107,.35);border-radius:12px;padding:6px 10px;font-size:12px;text-align:center;backdrop-filter:blur(6px)}
+.nvx-b{background:rgba(5,10,26,.72);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:9px 12px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px);transition:transform .15s,background .15s}
+.nvx-b:hover,.nvx-b:focus-visible{background:rgba(193,18,31,.75);transform:translateX(-3px);outline:none}
+#nvx-confeti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
+.nvx-modal{position:fixed;inset:0;z-index:80;background:rgba(2,5,15,.65);display:flex;align-items:center;justify-content:center;padding:16px}
+.nvx-caja{position:relative;background:#0c1330;color:#fff;border:1px solid rgba(255,211,107,.45);border-radius:18px;padding:24px;max-width:420px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.nvx-caja h2{margin:0 0 14px;color:#ffd36b;font-size:20px}
+.nvx-x{position:absolute;top:8px;right:12px;background:none;border:0;color:#fff;font-size:26px;cursor:pointer}
+.nvx-texto{font-size:17px;line-height:1.5;margin:0 0 12px}
+.nvx-peq{font-size:12px;opacity:.7;margin:8px 0}
+.nvx-btn{background:#c1121f;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;margin-top:6px}
+.nvx-btn:hover{background:#e0212e}
+.nvx-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.nvx-dia{aspect-ratio:1;border-radius:10px;border:1px solid rgba(255,211,107,.5);background:#14204a;color:#ffd36b;font-size:15px;cursor:pointer}
+.nvx-dia.abierto{background:#0b5d2a;color:#fff}
+.nvx-dia:disabled{opacity:.35;cursor:not-allowed}
+.nvx-area{width:100%;box-sizing:border-box;background:#14204a;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px;font-size:15px;resize:none}
+.nvx-lista{padding-left:18px;margin:12px 0 0;font-size:14px;opacity:.9}
+.nvx-estrella{position:fixed;z-index:85;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px rgba(255,255,255,.8),60px 0 40px 2px rgba(255,255,255,.35);pointer-events:none;animation:nvx-cae 1.6s ease-in forwards}
+@keyframes nvx-cae{from{transform:translate(0,0);opacity:1}to{transform:translate(-320px,220px);opacity:0}}
+@media (max-width:600px){#nvx-panel{top:auto;bottom:12px;right:8px;transform:none;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:100%}.nvx-b{padding:7px 9px;font-size:12px}.nvx-cuenta{width:100%}}
