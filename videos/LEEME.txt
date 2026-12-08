@@ -1,0 +1,19 @@
+CARPETA DE VIDEOS DE LA PANTALLA GIGANTE
+
+La pantalla solo reproduce los videos que esten en esta carpeta.
+No se pueden subir archivos desde la pagina ni usar enlaces externos.
+
+Pasos para agregar un video:
+1. Copia el archivo (.mp4 o .webm) dentro de esta carpeta (videos/).
+2. Escribe su nombre en videos.json, por ejemplo:
+
+   [
+     "mensaje-navidad.mp4",
+     { "archivo": "familia.mp4", "nombre": "Video de la familia" }
+   ]
+
+3. Sube los cambios a GitHub (commit y push).
+
+Formatos aceptados: .mp4, .webm, .ogg, .mov, .m4v
+No uses carpetas internas ni caracteres como / : ? #
+Recomendado: videos de menos de 50 MB para que carguen rapido.

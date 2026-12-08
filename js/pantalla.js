@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 
-// Videos que se cargan al abrir. Pon tus archivos en la carpeta "videos/" y agrégalos aquí:
-//   { nombre: 'Mi video', src: 'videos/mi-video.mp4' },
-const VIDEOS_INICIALES = [
-];
+// Los videos se cargan SOLO desde la carpeta videos/ del proyecto.
+// Los nombres de archivo se listan en videos/videos.json (ver videos/LEEME.txt).
+// No existe subida de archivos ni enlaces externos.
+const CARPETA = 'videos/';
+const MANIFIESTO = CARPETA + 'videos.json';
+const EXT = ['.mp4', '.webm', '.ogg', '.mov', '.m4v'];
+function nombreValido(n) {
+  if (typeof n !== 'string' || !n || n.length > 120) return false;
+  if (n.indexOf('/') >= 0 || n.indexOf(String.fromCharCode(92)) >= 0 || n.indexOf('..') >= 0 || n.indexOf(':') >= 0 || n.indexOf('?') >= 0 || n.indexOf('#') >= 0) return false;
+  const l = n.toLowerCase();
+  return EXT.some(e => l.endsWith(e));
+}
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const mm = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o));
@@ -54,10 +62,10 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 128;
   const bx = bc.getContext('2d'), bTex = new THREE.CanvasTexture(bc); bTex.colorSpace = THREE.SRGBColorSpace;
   const banner = add(new THREE.PlaneGeometry(W, 2.3), new THREE.MeshBasicMaterial({ map: bTex, toneMapped: false, fog: false }), 0, 19.2, -.08);
-  const TXT = '★ FELIZ NAVIDAD ★   PAZ, AMOR Y ALEGRÍA   ★ FELICES FIESTAS ★   NOCHE DE LUCES Y NIEVE   ';
+  const TXT = 'FELIZ NAVIDAD   PAZ, AMOR Y ALEGRÍA   FELICES FIESTAS   NOCHE DE LUCES Y NIEVE   ';
   function dibujarBanner(t) {
     bx.fillStyle = '#05060c'; bx.fillRect(0, 0, 1024, 128);
-    bx.font = '700 84px "Trebuchet MS", sans-serif'; bx.textBaseline = 'middle';
+    bx.font = '700 84px Trebuchet MS, sans-serif'; bx.textBaseline = 'middle';
     const w = bx.measureText(TXT).width, off = (t * 140) % w;
     const g = bx.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, '#ff4a4a'); g.addColorStop(.5, '#ffd36b'); g.addColorStop(1, '#6bff9a');
     bx.fillStyle = g;
@@ -126,7 +134,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     add(new THREE.TubeGeometry(cp, 60, .45, 12), new THREE.MeshStandardMaterial({ map: ct, roughness: .25 }), s * 14.6, 0, 3.5);
   });
 
-  // Contenido de la pantalla: animación navideña por defecto, o video
+  // Contenido de la pantalla: animación navideña por defecto, o video de la carpeta
   const dc = document.createElement('canvas'); dc.width = 640; dc.height = 360;
   const dx = dc.getContext('2d'), dTex = new THREE.CanvasTexture(dc); dTex.colorSpace = THREE.SRGBColorSpace;
   const flakes = Array.from({ length: 70 }, () => [Math.random() * 640, Math.random() * 360, 1 + Math.random() * 3, 20 + Math.random() * 50]);
@@ -135,10 +143,10 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     dx.fillStyle = g; dx.fillRect(0, 0, 640, 360);
     flakes.forEach(f => { f[1] = (f[1] + f[3] / 30) % 360; dx.fillStyle = 'rgba(255,255,255,.85)'; dx.beginPath(); dx.arc(f[0] + Math.sin(t + f[3]) * 6, f[1], f[2], 0, 7); dx.fill(); });
     dx.textAlign = 'center'; dx.shadowColor = '#ffb300'; dx.shadowBlur = 24; dx.fillStyle = '#ffe9b0';
-    dx.font = '700 70px Georgia, serif'; dx.fillText('Feliz Navidad', 320, 150);
-    dx.shadowBlur = 0; dx.font = '40px sans-serif'; dx.fillText('🎄  ⭐  🎁  ⛄  🔔', 320, 215);
-    dx.fillStyle = '#9fb0d0'; dx.font = '22px "Trebuchet MS", sans-serif';
-    dx.fillText('Toca la pantalla para elegir un video', 320, 290);
+    dx.font = '700 70px Georgia, serif'; dx.fillText('Feliz Navidad', 320, 170);
+    dx.shadowBlur = 0;
+    dx.fillStyle = '#9fb0d0'; dx.font = '22px Trebuchet MS, sans-serif';
+    dx.fillText('Toca la pantalla para ver los videos', 320, 290);
     dTex.needsUpdate = true;
   }
   screenMat.map = dTex;
@@ -147,43 +155,40 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   const video = document.createElement('video');
   video.playsInline = true; video.crossOrigin = 'anonymous'; video.preload = 'auto'; video.volume = .8;
   const vTex = new THREE.VideoTexture(video); vTex.colorSpace = THREE.SRGBColorSpace;
-  let lista = VIDEOS_INICIALES.slice(), idx = -1, usandoVideo = false, visible = false, frame = 0;
-  try { JSON.parse(localStorage.getItem('xmasVideoUrls') || '[]').forEach(v => lista.push(v)); } catch (e) { }
+  const lista = []; let idx = -1, usandoVideo = false, visible = false, frame = 0;
 
   // Panel HTML de control
   const st = document.createElement('style');
-  st.textContent = '#vidPanel{position:fixed;right:12px;bottom:12px;z-index:70;width:min(330px,calc(100vw - 24px));max-height:70dvh;overflow:auto;padding:14px;border:1px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(10,16,40,.92);color:#fff;font:13px "Segoe UI",system-ui,sans-serif;backdrop-filter:blur(8px);user-select:none}' +
+  st.textContent = '#vidPanel{position:fixed;right:12px;bottom:12px;z-index:70;width:min(330px,calc(100vw - 24px));max-height:70dvh;overflow:auto;padding:14px;border:1px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(10,16,40,.92);color:#fff;font:13px Segoe UI,system-ui,sans-serif;backdrop-filter:blur(8px);user-select:none}' +
     '#vidPanel[hidden]{display:none}#vidPanel button{padding:6px 11px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font:inherit;cursor:pointer}#vidPanel button:hover{background:rgba(255,255,255,.25)}' +
-    '#vidPanel input[type=text]{flex:1;min-width:0;padding:6px 8px;border:1px solid rgba(255,255,255,.3);border-radius:8px;background:rgba(0,0,0,.35);color:#fff;font:inherit;user-select:text}' +
     '.vp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:15px}.vp-fila{display:flex;gap:6px;align-items:center;margin-bottom:8px}.vp-fila input[type=range]{flex:1;min-width:0}' +
     '#vpLista{list-style:none;margin:8px 0 0;padding:0;max-height:140px;overflow:auto}#vpLista li{padding:6px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#vpLista li:hover{background:rgba(255,255,255,.12)}#vpLista li.on{background:#b3121b}' +
     '#vpEstado{margin:8px 0 0;color:#9fb0d0;font-size:12px;line-height:1.4}';
   document.head.appendChild(st);
   const panel = document.createElement('div'); panel.id = 'vidPanel'; panel.hidden = true;
   panel.innerHTML =
-    '<div class="vp-head"><b>📺 Pantalla gigante</b><button id="vpCerrar" type="button">×</button></div>' +
-    '<div class="vp-fila"><button id="vpArchivo" type="button">📁 Elegir videos</button><input id="vpFile" type="file" accept="video/*" multiple hidden></div>' +
-    '<div class="vp-fila"><input id="vpUrl" type="text" placeholder="Enlace directo (.mp4 / .webm)"><button id="vpAdd" type="button">＋</button></div>' +
-    '<div class="vp-fila"><button id="vpPrev" type="button">⏮</button><button id="vpPlay" type="button">▶</button><button id="vpNext" type="button">⏭</button><input id="vpVol" type="range" min="0" max="1" step=".05" value=".8"><button id="vpMute" type="button">🔊</button></div>' +
-    '<div class="vp-fila"><input id="vpSeek" type="range" min="0" max="1000" value="0"></div>' +
-    '<ul id="vpLista"></ul><p id="vpEstado">Elige un video de tu equipo o pega un enlace directo.</p>';
+    `<div class='vp-head'><b>Pantalla gigante</b><button id='vpCerrar' type='button'>Cerrar</button></div>` +
+    `<div class='vp-fila'><button id='vpPrev' type='button'>Anterior</button><button id='vpPlay' type='button'>Reproducir</button><button id='vpNext' type='button'>Siguiente</button></div>` +
+    `<div class='vp-fila'><input id='vpVol' type='range' min='0' max='1' step='.05' value='.8'><button id='vpMute' type='button'>Silenciar</button></div>` +
+    `<div class='vp-fila'><input id='vpSeek' type='range' min='0' max='1000' value='0'></div>` +
+    `<ul id='vpLista'></ul><p id='vpEstado'></p>`;
   document.body.appendChild(panel);
   const $ = id => document.getElementById(id);
   const estado = t => { $('vpEstado').textContent = t; };
+  const estadoInicial = () => estado(lista.length ? 'Videos de la carpeta videos. Elige uno de la lista.' : 'No hay videos. Copia tus archivos .mp4 o .webm a la carpeta videos del proyecto y escribe sus nombres en videos/videos.json.');
 
   function render() {
     $('vpLista').innerHTML = '';
     lista.forEach((v, i) => { const li = document.createElement('li'); li.textContent = (i + 1) + '. ' + v.nombre; if (i === idx) li.className = 'on'; li.onclick = () => reproducir(i); $('vpLista').appendChild(li); });
-    $('vpPlay').textContent = (usandoVideo && !video.paused) ? '⏸' : '▶';
+    $('vpPlay').textContent = (usandoVideo && !video.paused) ? 'Pausa' : 'Reproducir';
   }
   function reproducir(i) {
-    if (!lista[i]) return;
+    if (!lista[i] || lista[i].src.indexOf(CARPETA) !== 0) return;
     idx = i; usandoVideo = true; video.src = lista[i].src; video.load();
     screenMat.map = vTex; screenMat.needsUpdate = true;
-    const p = video.play(); if (p && p.catch) p.catch(() => estado('Pulsa ▶ para iniciar el video.'));
+    const p = video.play(); if (p && p.catch) p.catch(() => estado('Pulsa Reproducir para iniciar el video.'));
     estado('Reproduciendo: ' + lista[i].nombre); render();
   }
-  function agregar(nombre, src, play) { lista.push({ nombre, src }); if (play) reproducir(lista.length - 1); else render(); }
   function siguiente() { if (!lista.length) return; reproducir((idx + 1) % lista.length); }
   function anterior() { if (!lista.length) return; reproducir((idx - 1 + lista.length) % lista.length); }
   function alternar() {
@@ -192,27 +197,28 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   }
   function abrirPanel() { panel.hidden = false; render(); }
 
+  // Carga la lista desde la carpeta videos/ (unica fuente permitida)
+  function cargarCarpeta() {
+    return fetch(MANIFIESTO, { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(arr => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(it => {
+        const archivo = typeof it === 'string' ? it : (it && it.archivo);
+        const titulo = (it && it.nombre) || archivo;
+        if (nombreValido(archivo)) lista.push({ nombre: String(titulo).slice(0, 80), src: CARPETA + encodeURIComponent(archivo) });
+      });
+    }).catch(() => { });
+  }
+  cargarCarpeta().then(() => { render(); estadoInicial(); });
+  estadoInicial();
+
   $('vpCerrar').onclick = () => { panel.hidden = true; };
-  $('vpArchivo').onclick = () => $('vpFile').click();
-  $('vpFile').onchange = e => {
-    const fs = Array.from(e.target.files || []); if (!fs.length) return;
-    const primero = lista.length;
-    fs.forEach(f => lista.push({ nombre: f.name, src: URL.createObjectURL(f) }));
-    reproducir(primero); e.target.value = '';
-  };
-  $('vpAdd').onclick = () => {
-    const u = $('vpUrl').value.trim(); if (!u) return;
-    if (/youtube\.com|youtu\.be|vimeo\.com/i.test(u)) { estado('YouTube y Vimeo no se pueden mostrar en la pantalla 3D. Descarga el video (.mp4) y súbelo con 📁, o usa un enlace directo al archivo.'); return; }
-    agregar(u.split('/').pop().split('?')[0] || u, u, true); $('vpUrl').value = '';
-    try { localStorage.setItem('xmasVideoUrls', JSON.stringify(lista.filter(v => v.src.indexOf('blob:') !== 0 && VIDEOS_INICIALES.every(i => i.src !== v.src)))); } catch (e) { }
-  };
   $('vpPlay').onclick = alternar; $('vpNext').onclick = siguiente; $('vpPrev').onclick = anterior;
   $('vpVol').oninput = e => { video.volume = parseFloat(e.target.value); };
-  $('vpMute').onclick = () => { video.muted = !video.muted; $('vpMute').textContent = video.muted ? '🔇' : '🔊'; };
+  $('vpMute').onclick = () => { video.muted = !video.muted; $('vpMute').textContent = video.muted ? 'Activar sonido' : 'Silenciar'; };
   $('vpSeek').oninput = e => { if (video.duration) video.currentTime = video.duration * (e.target.value / 1000); };
   video.addEventListener('ended', () => { if (lista.length > 1) siguiente(); else { usandoVideo = false; screenMat.map = dTex; screenMat.needsUpdate = true; render(); } });
   video.addEventListener('play', render); video.addEventListener('pause', render);
-  video.addEventListener('error', () => estado('No se pudo reproducir ese video. Revisa el formato (.mp4 / .webm) o que el enlace permita acceso (CORS).'));
+  video.addEventListener('error', () => estado('No se pudo reproducir ese video. Revisa que el archivo exista en la carpeta videos y que sea .mp4 o .webm.'));
 
   const ray = new THREE.Raycaster();
   return {
