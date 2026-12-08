@@ -1,0 +1,6 @@
+CARPETA DE FOTOS
+
+1. Copia tus fotos aquí (.jpg, .jpeg, .png, .webp, .gif o .avif). Recomendado: menos de 500 KB cada una.
+2. Escribe sus nombres en fotos.json, por ejemplo:
+   ["familia.jpg", {"src": "navidad2025.jpg", "texto": "Navidad 2025"}]
+3. Haz commit y push. Al tocar a los bailarines se mostrarán estas fotos.
