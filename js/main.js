@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DEBIL } from './util3d.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -39,13 +40,13 @@ function tex(c, srgb = true, rx = 1, ry = 1) {
 }
 
 /* ---------- Renderer / escena ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, DEBIL ? 1.15 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = DEBIL ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -528,9 +529,11 @@ let trailI = 0;
 scene.add(sleighGroup);
 
 /* ---------- Post-proceso ---------- */
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 }));
+const rtSamples = DEBIL ? 0 : 4;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: rtSamples }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new Vector2(innerWidth, innerHeight), .6, .6, 1.0); composer.addPass(bloom);
+const bloomRes = DEBIL ? new Vector2(Math.floor(innerWidth * 0.5), Math.floor(innerHeight * 0.5)) : new Vector2(innerWidth, innerHeight);
+const bloom = new UnrealBloomPass(bloomRes, DEBIL ? .42 : .6, .6, 1.0); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 /* ---------- UI base ---------- */
@@ -760,6 +763,7 @@ const isTop = k => k.startsWith('top_');
 function buildDeco(spec) { const g = B[spec.k](spec); if (!WORLD.includes(spec.k) && !isTop(spec.k)) { g.position.set(...spec.p); g.rotation.y = spec.ry || 0; } return g; }
 function saveDecos() { try { localStorage.setItem('xmasDecos3', JSON.stringify(decos.map(d => d.spec))); } catch (e) { } }
 function addDeco(spec, anim = true, save = true) {
+  if (anim && window.NavidadSonidos) window.NavidadSonidos.campana();
   if (isTop(spec.k)) for (let i = decos.length - 1; i >= 0; i--) if (isTop(decos[i].spec.k)) { decoGroup.remove(decos[i].g); decos.splice(i, 1); }
   const g = buildDeco(spec);
   g.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
@@ -1067,6 +1071,7 @@ function pBuild(spec) {
 function pSave() { try { localStorage.setItem('xmasPes3', JSON.stringify({ floor: floorType, items: pdecos.map(d => d.spec) })); } catch (e) { } }
 const SINGLE = ['jesus', 'estrella'];
 function pAdd(spec, anim = true, save = true) {
+  if (anim && window.NavidadSonidos) window.NavidadSonidos.campana();
   if (SINGLE.includes(spec.k)) for (let i = pdecos.length - 1; i >= 0; i--) if (pdecos[i].spec.k === spec.k) { pDecoGroup.remove(pdecos[i].g); pdecos.splice(i, 1); }
   const g = pBuild(spec); g.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
   pDecoGroup.add(g); pdecos.push({ spec, g });
@@ -1153,7 +1158,7 @@ function setMode(m, instant = false) {
     if (prevMode === 'game') { flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go'); }
   }
 }
-function hoverHouse(e) { setRay(e); const h = ray.intersectObject(houseG, true)[0]; houseState.hover = h ? 1 : 0; const hm = msgr.tocado(ray); msgr.hover(!!hm); const hp = !hm && pant.tocado(ray); cvs.style.cursor = (h || hm || hp) ? 'pointer' : 'grab'; }
+function hoverHouse(e) { setRay(e); const h = ray.intersectObject(houseG, true)[0]; houseState.hover = h ? 1 : 0; const hm = msgr.tocado(ray); msgr.hover(!!hm); const hp = !hm && pant.tocado(ray); const hb = !hm && !hp && bail.tocado && bail.tocado(ray); cvs.style.cursor = (h || hm || hp || hb) ? 'pointer' : 'grab'; }
 function clickScene(e) {
   setRay(e);
   if (ray.intersectObject(houseG, true)[0]) { setMode('pes'); return; }
@@ -1161,6 +1166,7 @@ function clickScene(e) {
   if (hm === 'panel') { controls.autoRotate = true; flyTo(new Vector3(19, 7.5, 27), new Vector3(0, 6.5, 0)); }
   else if (hm === 'objeto') { const v = msgr.vista(); controls.autoRotate = false; if (v && camera.position.distanceTo(v.pos) > 6) flyTo(v.pos, v.tar); msgr.siguiente(); }
   else if (pant.tocado(ray)) { pant.clic(); }
+  else if (bail.tocado) { const bp = bail.tocado(ray); if (bp && bail.clic) bail.clic(bp); }
 }
 cvs.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
 cvs.addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && d.b === 0 && performance.now() - d.t < 500) { if (mode === 'game') handleClick(e); else if (mode === 'pes') pClick(e); else clickScene(e); } });
@@ -1178,15 +1184,87 @@ try { const s = JSON.parse(localStorage.getItem('xmasPes3') || 'null'); if (s) {
 { const up = document.querySelector('#ui p'); if (up) up.textContent = 'Arrastra para rotar · Rueda para zoom'; }
 {
   const st = document.createElement('style');
-  st.textContent = 'body.hud-off #ui,body.hud-off #game,body.hud-off #pgame,body.hud-off #hint,body.hud-off #vidPanel{display:none!important}' +
-    '#hudToggle{position:fixed;left:12px;bottom:12px;z-index:60;padding:8px 14px;border:1px solid rgba(255,255,255,.6);border-radius:20px;background:rgba(10,16,40,.75);color:#fff;font:inherit;font-size:.8rem;cursor:pointer;backdrop-filter:blur(6px)}' +
-    '#hudToggle:hover{background:rgba(60,70,120,.9)}';
+  st.textContent = 'body.hud-off #ui,body.hud-off #game,body.hud-off #pgame,body.hud-off #hint,body.hud-off #vidPanel,body.hud-off #nvx-panel,body.hud-off #mxFab,body.hud-off #nv-contador{display:none!important}' +
+    '#hudToggle{position:fixed;left:12px;top:12px;z-index:65;padding:8px 14px;border:1px solid rgba(255,211,107,.5);border-radius:14px;background:rgba(10,16,40,.82);color:#fff4dc;font:inherit;font-size:.78rem;cursor:pointer;backdrop-filter:blur(8px);transition:.2s}' +
+    '#hudToggle:hover{background:rgba(255,211,107,.2)}' +
+    '.nv-nav-row{border-top:1px solid rgba(255,211,107,.22);padding-top:6px;margin-top:2px}' +
+    '@media(max-width:700px){#hudToggle{top:auto;bottom:12px;right:12px;left:auto}}';
   document.head.appendChild(st);
-  const hb = document.createElement('button'); hb.id = 'hudToggle'; hb.type = 'button'; document.body.appendChild(hb);
-  const aplicar = off => { document.body.classList.toggle('hud-off', off); hb.textContent = off ? '👁 Mostrar opciones' : '🙈 Ocultar opciones'; try { localStorage.setItem('xmasHudOff', off ? '1' : '0'); } catch (e) { } };
+  const hb = document.createElement('button'); hb.id = 'hudToggle'; hb.type = 'button'; hb.title = 'Atajo: tecla H'; document.body.appendChild(hb);
+  const aplicar = off => { document.body.classList.toggle('hud-off', off); hb.textContent = off ? 'Mostrar interfaz (H)' : 'Ocultar interfaz (H)'; try { localStorage.setItem('xmasHudOff', off ? '1' : '0'); } catch (e) { } };
   hb.onclick = () => aplicar(!document.body.classList.contains('hud-off'));
   let ini = false; try { ini = localStorage.getItem('xmasHudOff') === '1'; } catch (e) { }
   aplicar(ini);
+
+  // Botón de sonido sintetizado
+  const bSfx = $('btnSfx');
+  if (bSfx && window.NavidadSonidos) {
+    const syncSfx = () => {
+      const on = window.NavidadSonidos.isEnabled();
+      bSfx.textContent = on ? 'Sonido: Sí' : 'Sonido: No';
+      bSfx.setAttribute('aria-pressed', on);
+    };
+    syncSfx();
+    bSfx.onclick = () => { window.NavidadSonidos.setEnabled(!window.NavidadSonidos.isEnabled()); syncSfx(); };
+  }
+
+  // Modo Foto / Captura Postal PNG
+  const bFoto = $('btnFoto');
+  if (bFoto) {
+    bFoto.onclick = () => {
+      try {
+        composer.render();
+        const src = renderer.domElement;
+        const out = document.createElement('canvas');
+        out.width = src.width; out.height = src.height;
+        const c = out.getContext('2d');
+        c.drawImage(src, 0, 0);
+        const pad = Math.round(Math.min(out.width, out.height) * 0.025);
+        c.strokeStyle = 'rgba(255, 211, 107, 0.85)';
+        c.lineWidth = Math.max(3, Math.round(pad * 0.25));
+        c.strokeRect(pad, pad, out.width - pad * 2, out.height - pad * 2);
+        const fs = Math.max(22, Math.round(out.height * 0.042));
+        c.font = 'italic ' + fs + 'px Georgia, serif';
+        c.fillStyle = '#fff4dc';
+        c.textAlign = 'right';
+        c.shadowColor = 'rgba(0,0,0,0.85)';
+        c.shadowBlur = 12;
+        c.fillText('Feliz Navidad · Un pequeño mundo de luz', out.width - pad * 1.8, out.height - pad * 1.6);
+        const a = document.createElement('a');
+        a.download = 'postal-navidad-3d.png';
+        a.href = out.toDataURL('image/png');
+        a.click();
+        if (window.NavidadSonidos) window.NavidadSonidos.destello();
+      } catch (e) { console.error('Error al capturar postal:', e); }
+    };
+  }
+
+  // Navegación rápida entre zonas (1-5)
+  function irZona(z) {
+    if (mode !== 'scene') setMode('scene', true);
+    if (z === 'arbol') { controls.autoRotate = true; flyTo(new Vector3(19, 7.5, 27), new Vector3(0, 6.5, 0)); }
+    else if (z === 'casa') { controls.autoRotate = false; flyTo(new Vector3(HOUSE.x - 14, groundY(HOUSE.x, HOUSE.z) + 7.5, HOUSE.z + 18), new Vector3(HOUSE.x, groundY(HOUSE.x, HOUSE.z) + 2.5, HOUSE.z)); }
+    else if (z === 'pantalla') { const v = pant.vista(); if (v) { controls.autoRotate = false; flyTo(v.pos, v.tar); } }
+    else if (z === 'mensajes') { const v = msgr.vista(); if (v) { controls.autoRotate = false; flyTo(v.pos, v.tar); } }
+    else if (z === 'baile') { controls.autoRotate = false; flyTo(new Vector3(DANCE_POS.x + 11, groundY(DANCE_POS.x, DANCE_POS.z) + 5.5, DANCE_POS.z + 11), new Vector3(DANCE_POS.x, groundY(DANCE_POS.x, DANCE_POS.z) + 2, DANCE_POS.z)); }
+  }
+  document.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.onclick = () => irZona(btn.dataset.cam);
+  });
+
+  // Atajos de teclado globales (H, Espacio, 1-5)
+  document.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('.nv-inicio:not(.nv-salir), #mxModal:not([hidden]), .nvx-modal, .nvx-sw, .nv-visor:not([hidden]), .nv-premio')) return;
+    if (e.key === 'h' || e.key === 'H') { e.preventDefault(); aplicar(!document.body.classList.contains('hud-off')); }
+    else if (e.code === 'Space' && mode === 'scene') { e.preventDefault(); controls.autoRotate = !controls.autoRotate; }
+    else if (e.key === '1') irZona('arbol');
+    else if (e.key === '2') irZona('casa');
+    else if (e.key === '3') irZona('pantalla');
+    else if (e.key === '4') irZona('mensajes');
+    else if (e.key === '5') irZona('baile');
+  });
 }
 // Módulos que cargan aparte: si alguno falla, el resto de la escena sigue funcionando.
 let msgr = { tocado: () => null, hover() {}, siguiente() {}, vista: () => null, update() {}, setModo() {} };
@@ -1214,19 +1292,22 @@ import('./bailarines.js')
   })
   .catch(e => console.error('Los bailarines no cargaron (revisa js/bailarines.js):', e));
 {
-  const bv = $('btnPes'); bv.textContent = '🏞️ Volver al paisaje'; bv.classList.remove('pes');
+  const bv = $('btnPes'); bv.textContent = 'Volver al paisaje'; bv.classList.remove('pes');
   bv.onclick = () => { if (mode !== 'scene') { setMode('scene'); return; } controls.autoRotate = true; flyTo(new Vector3(19, 7.5, 27), new Vector3(0, 6.5, 0)); };
-  const bt = document.createElement('button'); bt.id = 'btnPant'; bt.textContent = '📺 Pantalla';
-  bv.insertAdjacentElement('afterend', bt);
-  bt.onclick = () => { const v = pant.vista(); pant.abrirPanel(); if (v) { controls.autoRotate = false; flyTo(v.pos, v.tar); } };
 }
 updateGoals(); pGoals(); setMode('game', true);
 
 /* ---------- Animacion ---------- */
 const clock = new THREE.Clock(), lc = new Color(), tmp = new Vector3();
 function gallop(d, t, amp, ph) { d.userData.legs.forEach((l, i) => { const p = t * 7 + ph + (i < 2 ? 0 : Math.PI * .8) + (i % 2) * .5; l.up.rotation.x = Math.sin(p) * .75 * amp; l.low.rotation.x = (.5 + .5 * Math.sin(p + 1.1)) * amp; }); }
+let tabOculta = false;
+document.addEventListener('visibilitychange', () => {
+  tabOculta = document.hidden;
+  if (!tabOculta) clock.getDelta();
+});
 function animate() {
   requestAnimationFrame(animate);
+  if (tabOculta) return;
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   snowLayers.forEach(l => l.material.uniforms.uT.value = t); glitter.material.uniforms.uT.value = t;
   for (let i = 0; i < houseBulbs.length; i++) { const k = lightsOn ? .5 + .5 * Math.sin(t * 3 + i) : .03; lc.copy(houseBulbs[i]).multiplyScalar(k * 3); houseHB.setColorAt(i, lc); }
@@ -1238,7 +1319,8 @@ function animate() {
   houseWallMat.emissiveIntensity += ((mode === 'scene' ? houseState.hover * (.22 + Math.sin(t * 6) * .08) + .04 * (1 + Math.sin(t * 2)) : 0) - houseWallMat.emissiveIntensity) * .2;
   if (mode !== 'game') {
     folkList.forEach(f => { const p = t * 2 + f.userData.ph; f.position.y = groundY(f.position.x, f.position.z) + Math.max(0, Math.sin(p)) * .06; f.rotation.z = Math.sin(p) * .03; if (f.userData.ry0 === undefined) { f.userData.ry0 = f.rotation.y; f.userData.s0 = f.scale.x; } f.rotation.y = f.userData.ry0 + Math.sin(t * .5 + f.userData.ph) * .22; f.scale.y = f.userData.s0 * (1 + Math.sin(t * 1.8 + f.userData.ph) * .015); });
-    groundDeer.forEach(d => { d.userData.head.rotation.x = 1.9 + Math.max(0, Math.sin(t * .6 + d.userData.ph)) * .5; if (d.userData.ry0 === undefined) { d.userData.ry0 = d.rotation.y; d.userData.y0 = d.position.y; } d.rotation.y = d.userData.ry0 + Math.sin(t * .35 + d.userData.ph) * .12; d.position.y = d.userData.y0 + Math.sin(t * 1.3 + d.userData.ph) * .02; gallop(d, t * .25, .07, d.userData.ph); if (window.__muneco) window.__muneco.rotation.z = Math.sin(t * 1.1) * .035; });
+    groundDeer.forEach(d => { d.userData.head.rotation.x = 1.9 + Math.max(0, Math.sin(t * .6 + d.userData.ph)) * .5; if (d.userData.ry0 === undefined) { d.userData.ry0 = d.rotation.y; d.userData.y0 = d.position.y; } d.rotation.y = d.userData.ry0 + Math.sin(t * .35 + d.userData.ph) * .12; d.position.y = d.userData.y0 + Math.sin(t * 1.3 + d.userData.ph) * .02; gallop(d, t * .25, .07, d.userData.ph); });
+    if (window.__muneco) window.__muneco.rotation.z = Math.sin(t * 1.1) * .035;
     const a = t * .16, Rr = 34;
     sleighGroup.position.set(Math.cos(a) * Rr, 17 + Math.sin(t * .9) * 1.4, Math.sin(a) * Rr); sleighGroup.rotation.set(0, -a, Math.sin(t * .9) * .05); sleighGroup.rotateX(Math.cos(t * .9) * .03);
     flyDeer.forEach(d => { gallop(d, t, 1, d.userData.ph); d.position.y = Math.sin(t * 7 + d.userData.ph) * .05; if (d.userData.noseLight) d.userData.noseLight.intensity = 14 + Math.sin(t * 5) * 3; });

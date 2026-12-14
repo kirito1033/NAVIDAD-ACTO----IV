@@ -114,10 +114,26 @@ import * as THREE from 'three';
     }
   }
 
-  var modalEl = null;
-  function cerrarModal() { if (modalEl) { modalEl.remove(); modalEl = null; } }
+  var modalEl = null, focoPrevio = null;
+  function cerrarModal() {
+    if (modalEl) {
+      modalEl.remove();
+      modalEl = null;
+      if (focoPrevio && focoPrevio.focus) { focoPrevio.focus(); focoPrevio = null; }
+    }
+  }
+  function atraparFoco(cont, e) {
+    if (e.key !== 'Tab') return;
+    var f = cont.querySelectorAll('button,a[href],input,textarea,[tabindex]:not([tabindex="-1"])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
   function modal(titulo, nodo) {
+    var prev = focoPrevio || document.activeElement;
     cerrarModal();
+    focoPrevio = prev;
     modalEl = el('div', 'nvx-modal');
     modalEl.setAttribute('role', 'dialog');
     modalEl.setAttribute('aria-modal', 'true');
@@ -126,7 +142,9 @@ import * as THREE from 'three';
     box.appendChild(x); box.appendChild(el('h2', '', titulo)); box.appendChild(nodo);
     modalEl.appendChild(box);
     modalEl.addEventListener('click', function (e) { if (e.target === modalEl) cerrarModal(); });
+    modalEl.addEventListener('keydown', function (e) { atraparFoco(box, e); });
     document.body.appendChild(modalEl);
+    x.focus();
   }
 
   function abrirRegalo() {
@@ -135,7 +153,7 @@ import * as THREE from 'three';
     d.appendChild(el('p', 'nvx-texto', REGALOS[Math.floor(Math.random() * REGALOS.length)]));
     d.appendChild(el('p', 'nvx-peq', 'Regalos abiertos: ' + n));
     var b = el('button', 'nvx-btn', 'Abrir otro regalo'); b.onclick = abrirRegalo; d.appendChild(b);
-    modal('Regalo sorpresa', d); confeti(160);
+    modal('Regalo sorpresa', d); confeti(160); if (window.NavidadSonidos) window.NavidadSonidos.confeti();
   }
 
   function deseo() {
@@ -150,20 +168,22 @@ import * as THREE from 'three';
     }
     b.onclick = function () {
       var v = t.value.trim(); if (!v) return;
-      lista.push(v); store.set('deseos', lista.slice(-50)); t.value = ''; pintar(); estrellaFugaz(); confeti(40);
+      lista.push(v); store.set('deseos', lista.slice(-50)); t.value = ''; pintar(); estrellaFugaz(); confeti(40); if (window.NavidadSonidos) window.NavidadSonidos.destello();
     };
     pintar(); d.appendChild(t); d.appendChild(b); d.appendChild(ul);
     modal('Pide un deseo', d);
   }
 
   function cuentaTexto() {
+    if (window.NavidadCuenta) return window.NavidadCuenta(false);
     var n = new Date(), y = n.getFullYear();
-    if (n.getMonth() === 11 && n.getDate() === 25) return 'Feliz Navidad';
-    var obj = new Date(y, 11, 25);
-    if (n >= new Date(y, 11, 26)) obj = new Date(y + 1, 11, 25);
+    if (n.getMonth() === 11 && n.getDate() === 24) return '¡Hoy es Nochebuena!';
+    if (n.getMonth() === 11 && n.getDate() === 25) return '¡Feliz Navidad!';
+    var obj = new Date(y, 11, 24);
+    if (n >= new Date(y, 11, 26)) obj = new Date(y + 1, 11, 24);
     var s = Math.floor((obj - n) / 1000);
     var dd = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
-    return 'Faltan ' + dd + 'd ' + hh + 'h ' + mm + 'm ' + ss + 's';
+    return 'Navidad: ' + dd + 'd ' + hh + 'h ' + mm + 'm ' + ss + 's';
   }
 
   /* ---------- Creditos: texto que sube en 3D, con contador en vivo ---------- */
@@ -286,8 +306,13 @@ import * as THREE from 'three';
     hud.appendChild(el('span', 'nvx-sw-hud-et', 'JUNTOS HACE')); hud.appendChild(hudTxt);
     ov.appendChild(hud);
 
+    var prevCred = focoPrevio || document.activeElement;
+    cerrarModal();
+    focoPrevio = prevCred;
+    ov.addEventListener('keydown', function (e) { atraparFoco(ctrl, e); });
     document.body.appendChild(ov);
     modalEl = ov;
+    bCer.focus();
 
     var ph = plano.clientHeight, ch = texto.scrollHeight;
     texto.style.setProperty('--ini', ph + 'px');
@@ -563,14 +588,95 @@ import * as THREE from 'three';
     });
   }
 
-  function bailarines(scene) {
-    var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), wp = new THREE.Vector3();
 
+  function b64e(t) { return btoa(unescape(encodeURIComponent(t))); }
+  function abrirCrearEnlace() {
+    var d = el('div');
+    var pDesc = el('p', 'nvx-peq', 'Crea un enlace personalizado con tu dedicatoria para compartir por WhatsApp:');
+    var lblP = el('label', '', 'Para:'); lblP.style.cssText = 'display:block;margin:8px 0;font-size:13px;color:#cfd8ee';
+    var inpP = el('input'); inpP.type = 'text'; inpP.maxLength = 40; inpP.placeholder = 'Nombre de quien recibe (opcional)';
+    inpP.style.cssText = 'display:block;width:100%;margin-top:4px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:#14204a;color:#fff;font:inherit';
+    lblP.appendChild(inpP);
+
+    var lblD = el('label', '', 'De:'); lblD.style.cssText = 'display:block;margin:8px 0;font-size:13px;color:#cfd8ee';
+    var inpD = el('input'); inpD.type = 'text'; inpD.maxLength = 40; inpD.placeholder = 'Tu nombre (opcional)';
+    inpD.style.cssText = inpP.style.cssText;
+    lblD.appendChild(inpD);
+
+    var lblM = el('label', '', 'Mensaje navideño:'); lblM.style.cssText = 'display:block;margin:8px 0;font-size:13px;color:#cfd8ee';
+    var txtM = el('textarea', 'nvx-area'); txtM.rows = 3; txtM.maxLength = 280; txtM.placeholder = 'Escribe tu mensaje especial de Navidad...';
+    lblM.appendChild(txtM);
+
+    var out = el('input'); out.type = 'text'; out.readOnly = true; out.placeholder = 'Aquí aparecerá tu enlace...';
+    out.style.cssText = 'display:block;width:100%;margin:10px 0 6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,211,107,.4);background:rgba(0,0,0,.35);color:#ffd36b;font-size:12px';
+
+    var estado = el('p', 'nvx-peq', '');
+    var bGen = el('button', 'nvx-btn', 'Generar y copiar enlace');
+    bGen.onclick = function () {
+      var m = txtM.value.trim();
+      if (!m) { estado.textContent = 'Escribe un mensaje primero.'; txtM.focus(); return; }
+      var payload = { m: m };
+      if (inpP.value.trim()) payload.p = inpP.value.trim();
+      if (inpD.value.trim()) payload.d = inpD.value.trim();
+      var base = location.href.split('#')[0];
+      var link = base + '#m=' + b64e(JSON.stringify(payload));
+      out.value = link;
+      out.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () {
+          estado.textContent = '¡Enlace copiado! Ya puedes pegarlo en WhatsApp.';
+        }).catch(function () {
+          estado.textContent = 'Enlace listo. Cópialo desde el recuadro de arriba.';
+        });
+      } else {
+        try { document.execCommand('copy'); estado.textContent = '¡Enlace copiado!'; } catch (e) { estado.textContent = 'Enlace listo para copiar.'; }
+      }
+      if (window.NavidadSonidos) window.NavidadSonidos.clic();
+    };
+
+    d.appendChild(pDesc); d.appendChild(lblP); d.appendChild(lblD); d.appendChild(lblM); d.appendChild(bGen); d.appendChild(out); d.appendChild(estado);
+    modal('Crear enlace dedicado', d);
+  }
+
+  function abrirCompartirQR() {
+    var d = el('div'); d.style.textAlign = 'center';
+    var img = document.createElement('img');
+    img.src = 'img/qr.svg'; img.alt = 'Código QR de Navidad 3D'; img.width = 190; img.height = 190;
+    img.style.cssText = 'border-radius:12px;margin:6px auto 10px;display:block;max-width:65%';
+    var p = el('p', 'nvx-peq', 'Escanea el código con la cámara o comparte el enlace:');
+    var row = el('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px';
+    var bCrear = el('button', 'nvx-btn', 'Dedicar enlace'); bCrear.onclick = abrirCrearEnlace;
+    var bCop = el('button', 'nvx-btn', 'Copiar enlace actual');
+    bCop.onclick = function () {
+      var u = location.href;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(function () { p.textContent = '¡Enlace copiado al portapapeles!'; });
+      if (window.NavidadSonidos) window.NavidadSonidos.clic();
+    };
+    row.appendChild(bCrear); row.appendChild(bCop);
+    d.appendChild(img); d.appendChild(p); d.appendChild(row);
+    modal('Compartir Navidad 3D', d);
+  }
+
+  function abrirAyudaRapida() {
+    var d = el('div');
+    var ul = el('ul', 'nvx-lista');
+    [
+      'Decora el árbol eligiendo adornos y haciendo clic sobre él.',
+      'Toca la casa iluminada para abrirla y armar el pesebre.',
+      'Usa los botones 1 a 5 (o las teclas 1-5) para volar entre zonas.',
+      'Toca el monumento de mensajes o los bailarines para descubrir sorpresas.',
+      'Doble clic en el paisaje lanza confeti; tecla H oculta la interfaz; Espacio pausa la rotación.'
+    ].forEach(function (t) { ul.appendChild(el('li', '', t)); });
+    d.appendChild(ul);
+    modal('Guía rápida y atajos', d);
+  }
+
+  function bailarines(scene) {
     function chispas(p) {
       var N = 36, pos = new Float32Array(N * 3), vel = [];
       for (var i = 0; i < N; i++) {
         pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
-        vel.push(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3 + 1, (Math.random() - 0.5) * 3));
+        vel.push({ x: (Math.random() - 0.5) * 3, y: Math.random() * 3 + 1, z: (Math.random() - 0.5) * 3 });
       }
       var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       var mat = new THREE.PointsMaterial({ size: 0.25, color: 0xffe9b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -589,34 +695,9 @@ import * as THREE from 'three';
       animar.push(f);
     }
 
-    function tocaBailarin(ev) {
-      if (!camara) return null;
-      var r = ev.target.getBoundingClientRect();
-      ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(ndc, camara);
-      var cand = [];
-      scene.traverse(function (o) {
-        if (o.isMesh && !o.isInstancedMesh && o.visible) {
-          o.getWorldPosition(wp);
-          var dx = wp.x - DANCE.x, dz = wp.z - DANCE.z;
-          if (dx * dx + dz * dz < 49 && wp.y > groundY(wp.x, wp.z) + 0.3) cand.push(o);
-        }
-      });
-      var hits = ray.intersectObjects(cand, false);
-      for (var i = 0; i < hits.length; i++) { var pt = hits[i].point; if (pt.y > groundY(pt.x, pt.z) + 0.2) return pt; }
-      return null;
-    }
-
-    var down = null;
-    document.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
-    document.addEventListener('pointerup', function (e) {
-      var d = down; down = null;
-      if (!d || !e.target || e.target.tagName !== 'CANVAS' || e.target.id === 'nvx-confeti') return;
-      if (Math.abs(e.clientX - d.x) > 6 || Math.abs(e.clientY - d.y) > 6 || Date.now() - d.t > 500) return;
-      var p = tocaBailarin(e);
-      if (!p) return;
-      chispas(p); abrirCreditos();
-    }, true);
+    document.addEventListener('nv:bailarines-clic', function (e) {
+      if (e.detail && e.detail.point) chispas(e.detail.point);
+    });
   }
 
   function esperarEscena() {
@@ -637,12 +718,25 @@ import * as THREE from 'three';
     estilosCreditos();
     var p = el('div'); p.id = 'nvx-panel'; p.hidden = true;
     var c = el('div', 'nvx-cuenta'); p.appendChild(c);
-    [['regalo', 'Regalo sorpresa'], ['deseo', 'Pedir un deseo']].forEach(function (a) {
+    [
+      ['regalo', 'Regalo sorpresa'],
+      ['deseo', 'Pedir un deseo'],
+      ['enlace', 'Dedicar mensaje'],
+      ['qr', 'Compartir / QR'],
+      ['creditos', 'Créditos'],
+      ['ayuda', 'Ayuda']
+    ].forEach(function (a) {
       var b = el('button', 'nvx-b', a[1]); b.dataset.acc = a[0]; p.appendChild(b);
     });
     p.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.acc === 'regalo') abrirRegalo(); else if (b.dataset.acc === 'deseo') deseo();
+      var acc = b.dataset.acc;
+      if (acc === 'regalo') abrirRegalo();
+      else if (acc === 'deseo') deseo();
+      else if (acc === 'enlace') abrirCrearEnlace();
+      else if (acc === 'qr') abrirCompartirQR();
+      else if (acc === 'creditos') abrirCreditos();
+      else if (acc === 'ayuda') abrirAyudaRapida();
     });
     document.body.appendChild(p);
     function tic() { c.textContent = cuentaTexto(); }

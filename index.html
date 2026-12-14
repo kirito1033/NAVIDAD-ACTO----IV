@@ -15,6 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/mensajes.css">
 <link rel="stylesheet" href="css/extras.css">
 <link rel="stylesheet" href="css/mejoras.css">
@@ -92,11 +93,21 @@ Decora el árbol, arma el pesebre y recuerda que lo mejor de la Navidad es compa
     <button id="btnRotate" aria-label="Activar o desactivar auto-rotación">Auto-rotar</button>
     <button id="btnLights" aria-label="Encender o apagar luces">Luces</button>
     <button id="btnBloom" aria-label="Activar o desactivar brillo">Brillo</button>
+    <button id="btnSfx" aria-label="Activar o desactivar efectos de sonido" aria-pressed="true">Sonido: Sí</button>
+    <button id="btnFoto" aria-label="Capturar postal navideña">Postal</button>
     <button id="btnFull" aria-label="Pantalla completa">Pantalla completa</button>
+  </div>
+  <div class="row nv-nav-row" aria-label="Puntos de interés">
+    <button type="button" data-cam="arbol" title="Atajo: tecla 1">1 · Árbol</button>
+    <button type="button" data-cam="casa" title="Atajo: tecla 2">2 · Casa</button>
+    <button type="button" data-cam="pantalla" title="Atajo: tecla 3">3 · Pantalla</button>
+    <button type="button" data-cam="mensajes" title="Atajo: tecla 4">4 · Monumento</button>
+    <button type="button" data-cam="baile" title="Atajo: tecla 5">5 · Baile</button>
   </div>
   <label>Nieve <input id="rngSnow" type="range" min="0" max="1" step="0.05" value="1" aria-label="Cantidad de nieve"></label>
 </div>
 
+<script src="js/sonidos.js"></script>
 <script type="module" src="js/main.js"></script>
 <script src="js/mensajes.js"></script>
 <script type="module" src="js/extras.js"></script>

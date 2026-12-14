@@ -209,7 +209,15 @@ export function crearBailarines({ scene, groundY, pos, centro = { x: 0, z: 0 }, 
   empujar();
   root.position.set(px, groundY(px, pz), pz);
 
+  const hitBox = mesh(new THREE.CylinderGeometry(2.4, 2.4, 4.2, 12), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 0, 2.1, 0);
+  root.add(hitBox);
   return {
+    root,
+    tocado(ray) {
+      if (!root.visible) return null;
+      const h = ray.intersectObject(hitBox, false)[0];
+      return h ? h.point : null;
+    },
     setModo(m) { root.visible = (m === 'scene'); },
     update(dt, t) {
       if (!root.visible) return;
@@ -271,7 +279,15 @@ export function crearLucesCirculo({ scene, groundY, centro, radio, n = 170 }) {
     const a = i / n * Math.PI * 2, r = radio - 3, x = centro.x + Math.cos(a) * r, z = centro.z + Math.sin(a) * r;
     d.position.set(x, groundY(x, z) + 4.2 + Math.sin(a * 11) * .7, z); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
   }
+  const hitBox = mesh(new THREE.CylinderGeometry(2.4, 2.4, 4.2, 12), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 0, 2.1, 0);
+  root.add(hitBox);
   return {
+    root,
+    tocado(ray) {
+      if (!root.visible) return null;
+      const h = ray.intersectObject(hitBox, false)[0];
+      return h ? h.point : null;
+    },
     setModo(m) { root.visible = (m === 'scene'); },
     update(dt, t) {
       if (!root.visible) return;

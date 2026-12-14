@@ -1,6 +1,6 @@
 (function(){
   var RUTA='fotos/',EXT=/\.(jpe?g|png|webp|gif|avif)$/i;
-  var lista=null,idx=-1,timer=null,visor,img,cap,cont,toastT,fallos=0;
+  var lista=null,idx=-1,timer=null,visor,img,cap,cont,toastT,fallos=0,ultimoFoco=null;
   function cargar(){
     if(lista)return Promise.resolve(lista);
     return fetch(RUTA+'fotos.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():[]}).catch(function(){return[]}).then(function(d){
@@ -28,7 +28,19 @@
     var x0=null;
     visor.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
     visor.addEventListener('touchend',function(e){if(x0===null)return;var d=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(d)>50)ir(d<0?1:-1)},{passive:true});
-    document.addEventListener('keydown',function(e){if(visor.hidden)return;if(e.key==='Escape')cerrar();else if(e.key==='ArrowRight')ir(1);else if(e.key==='ArrowLeft')ir(-1)});
+    document.addEventListener('keydown',function(e){
+      if(!visor||visor.hidden)return;
+      if(e.key==='Escape'){e.preventDefault();cerrar();}
+      else if(e.key==='ArrowRight')ir(1);
+      else if(e.key==='ArrowLeft')ir(-1);
+      else if(e.key==='Tab'){
+        var btns=visor.querySelectorAll('button');
+        if(!btns.length)return;
+        var first=btns[0],last=btns[btns.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      }
+    });
     img.onload=function(){fallos=0};
     img.onerror=function(){if(++fallos<lista.length)ir(1);else{cerrar();aviso('No se pudieron cargar las fotos. Revisa fotos/fotos.json')}};
   }
@@ -39,10 +51,15 @@
   }
   function programar(){clearInterval(timer);if(lista&&lista.length>1)timer=setInterval(function(){idx=(idx+1)%lista.length;mostrar()},5000)}
   function ir(d){idx=(idx+d+lista.length)%lista.length;mostrar();programar()}
-  function cerrar(){if(!visor)return;visor.hidden=true;clearInterval(timer)}
+  function cerrar(){
+    if(!visor||visor.hidden)return;
+    visor.hidden=true;clearInterval(timer);
+    if(ultimoFoco&&ultimoFoco.focus)ultimoFoco.focus();
+  }
   function abrir(){
     cargar().then(function(l){
-      if(!l.length){aviso('Agrega tus fotos en la carpeta fotos/ y escribe sus nombres en fotos/fotos.json 📷');return}
+      if(!l.length){aviso('Agrega tus fotos en la carpeta fotos/ y escribe sus nombres en fotos/fotos.json');return}
+      ultimoFoco=document.activeElement;
       crear();
       idx=idx<0?Math.floor(Math.random()*l.length):(idx+1)%l.length;
       fallos=0;visor.hidden=false;mostrar();programar();

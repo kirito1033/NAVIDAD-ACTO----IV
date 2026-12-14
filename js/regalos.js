@@ -11,7 +11,7 @@
     var v=visible();chip.hidden=!v;if(!v)return;
     var n=total();
     if(n!==ultimo){
-      chip.textContent='🎁 '+n+(n===1?' adorno colocado':' adornos colocados');
+      chip.textContent=n+(n===1?' adorno colocado':' adornos colocados');
       if(ultimo>=0){chip.classList.remove('nv-pop');void chip.offsetWidth;chip.classList.add('nv-pop')}
       ultimo=n;
     }
@@ -31,18 +31,24 @@
     setTimeout(function(){els.forEach(function(e){e.remove()})},7000);
   }
   function premiar(){
+    var previo=document.activeElement;
     var n=guardados(),mejor=0;
     try{mejor=+localStorage.getItem(CLAVE)||0;if(n>mejor){localStorage.setItem(CLAVE,String(n));mejor=n}}catch(e){}
-    var est=n>=30?'⭐⭐⭐':n>=15?'⭐⭐':'⭐';
+    var est=n>=30?'★★★':n>=15?'★★':'★';
     var w=document.createElement('div');w.className='nv-premio';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','Árbol terminado');
-    w.innerHTML='<div class="nv-premio-caja"><div class="nv-premio-est">'+est+'</div><h2>🎅 ¡Tu árbol está listo!</h2><p class="nv-premio-n">Colocaste <b>'+n+'</b> adornos</p><p class="nv-premio-f">'+FRASES[Math.floor(Math.random()*FRASES.length)]+'</p><p class="nv-premio-r">Tu récord: '+mejor+' adornos</p><button type="button">Seguir disfrutando</button></div>';
-    function cerrar(){w.remove();document.removeEventListener('keydown',tecla)}
-    function tecla(e){if(e.key==='Escape')cerrar()}
-    w.querySelector('button').onclick=cerrar;
+    w.innerHTML='<div class="nv-premio-caja"><div class="nv-premio-est">'+est+'</div><h2>¡Tu árbol está listo!</h2><p class="nv-premio-n">Colocaste <b>'+n+'</b> adornos</p><p class="nv-premio-f">'+FRASES[Math.floor(Math.random()*FRASES.length)]+'</p><p class="nv-premio-r">Tu récord: '+mejor+' adornos</p><button type="button">Seguir disfrutando</button></div>';
+    var btn=w.querySelector('button');
+    function cerrar(){w.remove();document.removeEventListener('keydown',tecla);if(previo&&previo.focus)previo.focus();}
+    function tecla(e){
+      if(e.key==='Escape'){e.preventDefault();cerrar();}
+      else if(e.key==='Tab'){e.preventDefault();btn.focus();}
+    }
+    btn.onclick=cerrar;
     w.addEventListener('click',function(e){if(e.target===w)cerrar()});
     document.addEventListener('keydown',tecla);
-    document.body.appendChild(w);w.querySelector('button').focus();
+    document.body.appendChild(w);btn.focus();
     confeti();
+    if(window.NavidadSonidos)window.NavidadSonidos.confeti();
   }
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('#gDone');
