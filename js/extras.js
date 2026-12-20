@@ -4,9 +4,15 @@ import * as THREE from 'three';
 (function () {
   'use strict';
 
+  // Guarda en memoria y en localStorage: si el navegador bloquea el almacenamiento, el contador sigue funcionando mientras la pagina este abierta
+  var mem = {};
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem('nvx_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('nvx_' + k, JSON.stringify(v)); } catch (e) {} }
+    get: function (k, d) {
+      if (k in mem) return mem[k];
+      try { var v = localStorage.getItem('nvx_' + k); if (v !== null) { mem[k] = JSON.parse(v); return mem[k]; } } catch (e) {}
+      return d;
+    },
+    set: function (k, v) { mem[k] = v; try { localStorage.setItem('nvx_' + k, JSON.stringify(v)); } catch (e) {} }
   };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
 
@@ -15,18 +21,20 @@ import * as THREE from 'three';
   // Fecha en que empezo la relacion: año, mes (0 = enero, 7 = agosto), dia
   var INICIO = new Date(2026, 7, 24, 0, 0, 0, 0);
 
-  var REGALOS = [
-    'Un abrazo largo, de esos que arreglan el día.',
-    'Un cupón válido por una noche de películas y chocolate caliente.',
-    'Una promesa: este diciembre vamos a reírnos mucho.',
-    'Un deseo: que todo lo que sueñas encuentre su camino.',
-    'Un cupón válido por tu canción favorita, la que tú quieras.',
-    'Una estrella para ti: brilla incluso cuando no lo notas.',
-    'Un recordatorio: eres el mejor regalo de este año.',
-    'Un cupón válido por una cena preparada con cariño.',
-    'Una pregunta: ¿cuál es tu recuerdo favorito de esta Navidad?',
-    'Un secreto: la luz del árbol brilla más cuando estás cerca.'
+ var CUPONES = [
+    { t: 'Abracito con advertencia', d: 'Nivel oso polar. No me hago responsable si te quedas sin aire por exceso de cariño.' },
+    { t: 'El control remoto es tuyo', d: 'Tú eliges qué vemos.' },
+    { t: 'Caminata y terapia de chisme', d: 'Caminamos sin prisa y escucho todas tus teorías, dramas y actualizaciones con total atención.' },
+    { t: 'Jefa suprema por un día', d: 'Hoy mandas tú. Yo solo digo "sí, señora"' },
+    { t: 'Las 47 fotos reglamentarias', d: 'nos tomamos 47 fotos desde distintos ángulos hasta que una te guste y borramos las otras 46.' },
+    { t: 'Antojo patrocinado', d: 'Lo que se te antoje.' },
+    { t: 'Carta "Ganaste la discusión"', d: 'Úsalo en cualquier discusión tonta. Ganas automáticamente sin derecho a réplica.' },
+    { t: 'Mimos en modo avión', d: 'Diez minutos de cariño en modo avión. Sin celulares, sin notificaciones, solo nosotros.' },
+    { t: 'Pide un deseo (sin abusar)', d: 'Pídeme algo y haré lo posible por cumplirlo' },
+    { t: 'Botón de "te amo"', d: 'Canjeable en días pesados, aburridos o simplemente cuando te dé la gana.' }
   ];
+  var regaloAlCerrar = null, regaloDisparar = null;
+
 
   /* ---------- Limpieza de emojis en la interfaz ---------- */
   function esEmoji(cp) {
@@ -63,7 +71,7 @@ import * as THREE from 'three';
       '.nvx-sw-stars{position:absolute;top:0;left:0;width:1px;height:1px}' +
       '.nvx-sw-persp{position:absolute;left:0;right:0;top:0;bottom:64px;perspective:430px;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 30%,#000 100%)}' +
       '.nvx-sw-plano{position:absolute;top:0;bottom:0;left:50%;width:min(700px,94vw);transform-origin:50% 100%;transform:translateX(-50%) rotateX(28deg)}' +
-      '.nvx-sw-texto{position:absolute;left:0;right:0;top:0;text-align:center;font-size:clamp(20px,3.3vw,34px);line-height:1.55;font-weight:700;text-shadow:1px 1px 0 #b8860b,2px 2px 0 #9a7000,3px 3px 0 #6b4d00,4px 5px 8px rgba(0,0,0,.75);animation:nvx-crawl var(--dur,120s) linear infinite}' +
+      '.nvx-sw-texto{position:absolute;left:0;right:0;top:0;text-align:center;font-size:clamp(20px,3.3vw,34px);line-height:1.55;font-weight:700;text-shadow:1px 1px 0 #b8860b,2px 2px 0 #9a7000,3px 3px 0 #6b4d00,4px 5px 8px rgba(0,0,0,.75);animation:nvx-crawl var(--dur,120s) linear 1 forwards}' +
       '.nvx-sw-pausa .nvx-sw-texto{animation-play-state:paused}' +
       '@keyframes nvx-crawl{from{transform:translateY(var(--ini,600px))}to{transform:translateY(var(--fin,-3000px))}}' +
       '.nvx-sw-texto p{margin:0 0 1.1em}' +
@@ -116,6 +124,7 @@ import * as THREE from 'three';
 
   var modalEl = null, focoPrevio = null;
   function cerrarModal() {
+    if (regaloAlCerrar) { var fnr = regaloAlCerrar; regaloAlCerrar = null; fnr(); }
     if (modalEl) {
       modalEl.remove();
       modalEl = null;
@@ -147,13 +156,125 @@ import * as THREE from 'three';
     x.focus();
   }
 
-  function abrirRegalo() {
-    var n = store.get('regalos', 0) + 1; store.set('regalos', n);
+  var contCup = null;
+  function actualizarContCup() {
+    if (!contCup) return;
+    var v = store.get('cupones_vistos', []);
+    contCup.textContent = 'Cupones descubiertos: ' + v.length + ' de ' + CUPONES.length;
+  }
+
+  function elegirCupon() {
+    var vistos = store.get('cupones_vistos', []).slice(), libres = [];
+    if (vistos.length >= CUPONES.length) vistos = [];
+    CUPONES.forEach(function (c, i) { if (vistos.indexOf(i) < 0) libres.push(i); });
+    var k = libres[Math.floor(Math.random() * libres.length)];
+    vistos.push(k); store.set('cupones_vistos', vistos);
+    return { c: CUPONES[k], n: vistos.length, total: CUPONES.length };
+  }
+
+  function mostrarCupon() {
+    var abiertos = store.get('regalos', 0) + 1; store.set('regalos', abiertos);
+    var r = elegirCupon(), c = r.c, completo = r.n >= r.total;
+    actualizarContCup();
     var d = el('div');
-    d.appendChild(el('p', 'nvx-texto', REGALOS[Math.floor(Math.random() * REGALOS.length)]));
-    d.appendChild(el('p', 'nvx-peq', 'Regalos abiertos: ' + n));
-    var b = el('button', 'nvx-btn', 'Abrir otro regalo'); b.onclick = abrirRegalo; d.appendChild(b);
-    modal('Regalo sorpresa', d); confeti(160); if (window.NavidadSonidos) window.NavidadSonidos.confeti();
+
+    var escena = el('div', 'nvx-cup-escena');
+    var tilt = el('div', 'nvx-cup-tilt');
+    var card = el('div', 'nvx-cupon');
+    var top = el('div', 'nvx-cup-top');
+    var et = el('div', 'nvx-cup-et nvx-cup-r', 'CUPÓN DE SANTA'); et.style.setProperty('--d', '.55s');
+    var tit = el('div', 'nvx-cup-t nvx-cup-r', c.t); tit.style.setProperty('--d', '.7s');
+    top.appendChild(et); top.appendChild(tit);
+    var bajo = el('div', 'nvx-cup-bajo');
+    var desc = el('div', 'nvx-cup-d nvx-cup-r', c.d); desc.style.setProperty('--d', '.95s');
+    var pie = el('div', 'nvx-cup-pie');
+    var num = el('div', 'nvx-cup-n nvx-cup-r', 'Válido para canjear cuando quieras  ·  N.º ' + pad(abiertos, 3)); num.style.setProperty('--d', '1.15s');
+    var sello = el('div', 'nvx-cup-sello'); sello.appendChild(el('span', '', 'VÁLIDO')); sello.appendChild(el('small', '', 'SIEMPRE'));
+    pie.appendChild(num); pie.appendChild(sello);
+    bajo.appendChild(desc); bajo.appendChild(pie);
+    card.appendChild(top); card.appendChild(bajo);
+    tilt.appendChild(card); escena.appendChild(tilt);
+
+    for (var i = 0; i < 12; i++) {
+      var ch = el('i', 'nvx-cup-chi'), sz = 8 + Math.random() * 10;
+      ch.style.left = (4 + Math.random() * 92) + '%'; ch.style.top = (10 + Math.random() * 80) + '%';
+      ch.style.width = ch.style.height = sz + 'px';
+      ch.style.animationDelay = (0.8 + Math.random() * 2.2) + 's'; ch.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+      escena.appendChild(ch);
+    }
+    escena.addEventListener('pointermove', function (e) {
+      var b = escena.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5;
+      tilt.style.setProperty('--rx', (-y * 14).toFixed(1) + 'deg'); tilt.style.setProperty('--ry', (x * 18).toFixed(1) + 'deg');
+    });
+    escena.addEventListener('pointerleave', function () { tilt.style.setProperty('--rx', '0deg'); tilt.style.setProperty('--ry', '0deg'); });
+    d.appendChild(escena);
+
+    var cont = el('div', 'nvx-cup-cuenta');
+    var linea = el('div', 'nvx-cup-cnt');
+    linea.appendChild(document.createTextNode('Cupón '));
+    linea.appendChild(el('b', 'nvx-cup-num', String(r.n)));
+    linea.appendChild(document.createTextNode(' de ' + r.total + ' descubiertos'));
+    var pts = el('div', 'nvx-cup-pts');
+    for (var j = 0; j < r.total; j++) {
+      var pt = el('span', 'nvx-cup-pt' + (j < r.n ? ' on' : '') + (j === r.n - 1 ? ' act' : ''));
+      pt.style.setProperty('--d', (1.2 + j * 0.03) + 's'); pts.appendChild(pt);
+    }
+    cont.appendChild(linea); cont.appendChild(pts);
+    if (completo) cont.appendChild(el('div', 'nvx-cup-fin', '¡Descubriste los ' + r.total + ' cupones! Si pides otro, empieza una nueva vuelta.'));
+    d.appendChild(cont);
+    d.appendChild(el('p', 'nvx-peq', 'Cupones abiertos: ' + abiertos));
+    var b = el('button', 'nvx-btn', 'Pedir otro cupón');
+    b.onclick = function () { cerrarModal(); setTimeout(abrirRegalo, 400); };
+    d.appendChild(b);
+    modal('Un cupón de Santa', d);
+    confeti(160); if (window.NavidadSonidos) window.NavidadSonidos.confeti();
+    if (completo) setTimeout(function () { confeti(240); }, 900);
+  }
+
+  var regaloCerrarTapa = function () {};
+  function abrirRegalo() { if (regaloDisparar) regaloDisparar(); }
+
+  function estilosRegalo() {
+    var s = document.createElement('style');
+    var hueco = 'radial-gradient(circle 11px at 0 132px,#0000 98%,#000),radial-gradient(circle 11px at 100% 132px,#0000 98%,#000)';
+    s.textContent =
+      '.nvx-cup-escena{position:relative;perspective:900px;margin:8px auto 10px;width:min(340px,86vw)}' +
+      '.nvx-cup-tilt{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .15s ease-out;filter:drop-shadow(0 12px 18px rgba(0,0,0,.55))}' +
+      '.nvx-cupon{position:relative;width:100%;box-sizing:border-box;border-radius:14px;overflow:hidden;color:#3b1d00;text-align:center;background:linear-gradient(160deg,#fff1c9,#ffd36b 60%,#f3b43f);' +
+        '-webkit-mask-image:' + hueco + ';-webkit-mask-composite:source-in;mask-image:' + hueco + ';mask-composite:intersect;' +
+        'animation:nvx-cup-sube 1.05s cubic-bezier(.22,1,.36,1) both}' +
+      '.nvx-cupon::before{content:"";position:absolute;inset:6px;border:1.5px dashed rgba(143,29,34,.45);border-radius:10px;pointer-events:none}' +
+      '.nvx-cupon::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.7) 50%,transparent 62%);transform:translateX(-130%);animation:nvx-cup-brillo 4.5s ease-in-out 1.3s infinite}' +
+      '.nvx-cup-top{height:132px;box-sizing:border-box;padding:22px 22px 14px;display:flex;flex-direction:column;justify-content:center;gap:8px;background:linear-gradient(135deg,#7d1219,#c1121f 60%,#9d0f1a);border-bottom:2px dashed rgba(255,244,220,.6)}' +
+      '.nvx-cup-et{font-size:11px;letter-spacing:.35em;color:#ffd36b;font-weight:700}' +
+      '.nvx-cup-t{font:700 22px/1.15 Georgia,serif;color:#fff4dc;text-shadow:0 2px 6px rgba(0,0,0,.4)}' +
+      '.nvx-cup-bajo{padding:16px 22px;display:flex;flex-direction:column;gap:12px}' +
+      '.nvx-cup-d{font-size:15px;line-height:1.45}' +
+      '.nvx-cup-pie{position:relative;min-height:70px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;border-top:1px dashed #8f1d22;padding-top:8px}' +
+      '.nvx-cup-n{font-size:11px;letter-spacing:.1em;color:#6b4d00;text-align:left;max-width:60%}' +
+      '.nvx-cup-sello{width:70px;height:70px;border-radius:50%;border:3px double #8f1d22;color:#8f1d22;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;letter-spacing:.1em;transform:rotate(-14deg);animation:nvx-cup-sello .6s cubic-bezier(.3,1.6,.5,1) 1.6s both}' +
+      '.nvx-cup-sello span{font-size:13px}.nvx-cup-sello small{font-size:8px;letter-spacing:.2em}' +
+      '.nvx-cup-r{opacity:0;animation:nvx-cup-r .6s ease-out var(--d,.6s) forwards}' +
+      '.nvx-cup-chi{position:absolute;pointer-events:none;background:#ffe9b0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);opacity:0;animation:nvx-cup-chi 2s ease-out infinite}' +
+      '.nvx-cup-cuenta{text-align:center;margin:6px 0 8px;color:#ffe9b0}' +
+      '.nvx-cup-cnt{font-size:14px;letter-spacing:.05em}' +
+      '.nvx-cup-num{display:inline-block;font-size:20px;color:#ffd36b;animation:nvx-cup-bump .6s ease-out 1.3s both}' +
+      '.nvx-cup-pts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:8px auto 2px;max-width:260px}' +
+      '.nvx-cup-pt{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.2)}' +
+      '.nvx-cup-pt.on{background:#ffd36b;animation:nvx-cup-pt .4s ease-out var(--d,1.2s) both}' +
+      '.nvx-cup-pt.act{background:#fff;box-shadow:0 0 8px 2px rgba(255,211,107,.9);animation:nvx-cup-pt .4s ease-out var(--d,1.2s) both,nvx-cup-pulso 1.4s ease-in-out 2s infinite}' +
+      '.nvx-cup-fin{margin-top:8px;font-size:13px;color:#ffd36b;animation:nvx-cup-r .6s ease-out 2s both}' +
+      '.nvx-cup-cont{font-size:12px;letter-spacing:.06em;color:#ffd36b;text-align:center;margin:2px 0 6px;opacity:.9}' +
+      '@keyframes nvx-cup-sube{0%{opacity:0;transform:translateY(150px) scale(.35) rotateX(65deg)}55%{opacity:1;transform:translateY(-14px) scale(1.06) rotateX(-6deg)}78%{transform:translateY(4px) scale(.98) rotateX(2deg)}100%{opacity:1;transform:none}}' +
+      '@keyframes nvx-cup-brillo{0%{transform:translateX(-130%)}28%,100%{transform:translateX(130%)}}' +
+      '@keyframes nvx-cup-r{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}' +
+      '@keyframes nvx-cup-sello{0%{opacity:0;transform:scale(2.6) rotate(-40deg)}100%{opacity:.92;transform:scale(1) rotate(-14deg)}}' +
+      '@keyframes nvx-cup-chi{0%{opacity:0;transform:translateY(8px) scale(.4)}30%{opacity:1}100%{opacity:0;transform:translateY(-34px) scale(1.1) rotate(60deg)}}' +
+      '@keyframes nvx-cup-bump{0%{transform:scale(.4)}60%{transform:scale(1.5)}100%{transform:scale(1)}}' +
+      '@keyframes nvx-cup-pt{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}' +
+      '@keyframes nvx-cup-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}' +
+      '@media (prefers-reduced-motion:reduce){.nvx-cupon,.nvx-cupon::after,.nvx-cup-r,.nvx-cup-sello,.nvx-cup-num,.nvx-cup-pt,.nvx-cup-fin{animation:none!important;opacity:1!important}.nvx-cup-chi{animation:none!important;opacity:0!important}}';
+    document.head.appendChild(s);
   }
 
   function deseo() {
@@ -231,38 +352,49 @@ import * as THREE from 'three';
   function diasHasta(f, ahora) { return Math.max(0, Math.ceil((f - ahora) / DIA)); }
 
   var CURIOSIDADES = [
-    function (T) { return 'La Tierra giró sobre su propio eje ' + nf4.format(T / 86164090.5) + ' veces desde que empezaron.'; },
-    function (T) { return 'Dieron ' + nf4.format(T / (365.256363 * DIA)) + ' de vuelta alrededor del Sol: unos ' + nf.format(T / 1000 * 29.78) + ' km recorridos juntos por el espacio.'; },
-    function (T) { return 'Solo por girar con la Tierra, en Bogotá se han movido unos ' + nf.format(T / 36e5 * 1668) + ' km (cerca de 1.668 km por hora).'; },
-    function (T) { return 'Junto al Sistema Solar viajaron unos ' + nf.format(T / 1000 * 230) + ' km por la Vía Láctea (cerca de 230 km por segundo).'; },
-    function (T) { return 'A 900 km/h, la velocidad de un avión comercial, habrían dado ' + nf2.format(T / 36e5 * 900 / 40075) + ' vueltas a la Tierra.'; },
-    function (T) { return 'La Luna completó ' + nf4.format(T / (29.530588 * DIA)) + ' ciclos de luna nueva a luna nueva.'; },
-    function (T) { return 'Sus corazones han latido unas ' + nf.format(T / 6e4 * 70 * 2) + ' veces entre los dos (70 por minuto cada uno).'; },
-    function (T) { return 'En ese tiempo bombearon unos ' + nf.format(T / 6e4 * 5 * 2) + ' litros de sangre entre los dos (5 litros por minuto cada uno).'; },
-    function (T) { return 'Han respirado cerca de ' + nf.format(T / 6e4 * 16 * 2) + ' veces compartiendo el mismo aire.'; },
-    function (T) { return 'Han parpadeado unas ' + nf.format(T / 6e4 * 17 * 2) + ' veces, a veces mirándose.'; },
-    function (T) { return 'Han dado unos ' + nf.format(T / DIA * 7000 * 2) + ' pasos entre los dos (7.000 al día cada uno).'; },
-    function (T) { return 'Cada uno ha dormido unas ' + nf.format(T / 36e5 / 3) + ' horas (8 por noche) y soñado durante unas ' + nf.format(T / 36e5 / 12) + '.'; },
-    function (T) { var m = T / (30.44 * DIA); return 'El cabello les creció unos ' + nf2.format(m * 1.25) + ' cm y las uñas unos ' + nf2.format(m * 3.5) + ' mm.'; },
-    function (T) { return 'Si cada uno hubiera tomado dos tazas de chocolate caliente al día, serían ' + nf.format(T / DIA * 4) + ' tazas.'; },
-    function (T, ah) { return 'Han visto ' + nf.format(Math.floor(T / DIA)) + ' amaneceres y ' + nf.format(sabados(T, ah)) + ' sábados juntos.'; },
-    function (T) { return 'Han vivido ' + nf2.format(T / (7 * DIA)) + ' semanas juntos, el ' + nf2.format(T / (365.25 * DIA) * 100) + ' % de un año.'; },
-    function (T) { return 'Equivale a ' + nf.format(T / 21e4) + ' canciones de tres minutos y medio.'; },
-    function (T) { return 'En total: ' + nf.format(T / DIA) + ' días, ' + nf.format(T / 36e5) + ' horas, ' + nf.format(T / 6e4) + ' minutos o ' + nf.format(T / 1000) + ' segundos.'; },
+    function (T) { return 'La Tierra ha girado sobre su eje ' + nf4.format(T / 86164090.5) + ' veces desde que empezamos.'; },
+    function (T) { return 'Hemos dado ' + nf4.format(T / (365.256363 * DIA)) + ' de vuelta alrededor del Sol: unos ' + nf.format(T / 1000 * 29.78) + ' km recorridos juntos por el espacio.'; },
+    function (T) { return 'Solo por girar con la Tierra, en Bogotá nos hemos movido unos ' + nf.format(T / 36e5 * 1668) + ' km (cerca de 1.668 km por hora).'; },
+    function (T) { return 'Junto al Sistema Solar hemos viajado unos ' + nf.format(T / 1000 * 230) + ' km por la Vía Láctea (cerca de 230 km por segundo).'; },
+    function (T) { return 'A 900 km/h, la velocidad de un avión comercial, habríamos dado ' + nf2.format(T / 36e5 * 900 / 40075) + ' vueltas a la Tierra.'; },
+    function (T) { return 'La Luna ha completado ' + nf4.format(T / (29.530588 * DIA)) + ' ciclos de luna nueva a luna nueva desde que te conocí.'; },
+    function (T) { return 'Nuestros corazones han latido unas ' + nf.format(T / 6e4 * 70 * 2) + ' veces entre los dos (70 por minuto cada uno).'; },
+    function (T) { return 'En ese tiempo hemos bombeado unos ' + nf.format(T / 6e4 * 5 * 2) + ' litros de sangre entre los dos (5 litros por minuto cada uno).'; },
+    function (T) { return 'Hemos respirado cerca de ' + nf.format(T / 6e4 * 16 * 2) + ' veces compartiendo el mismo aire.'; },
+    function (T) { return 'Hemos parpadeado unas ' + nf.format(T / 6e4 * 17 * 2) + ' veces, y muchas de ellas fueron mirándonos.'; },
+    function (T) { return 'Hemos dado unos ' + nf.format(T / DIA * 7000 * 2) + ' pasos entre los dos (7.000 al día cada uno).'; },
+    function (T) { return 'Cada uno ha dormido unas ' + nf.format(T / 36e5 / 3) + ' horas (8 por noche) y soñado durante unas ' + nf.format(T / 36e5 / 12) + '. Ojalá en alguna de ellas hayas soñado conmigo.'; },
+    function (T) { var m = T / (30.44 * DIA); return 'Desde que te conocí me ha crecido el cabello unos ' + nf2.format(m * 1.25) + ' cm y las uñas unos ' + nf2.format(m * 3.5) + ' mm.'; },
+    function (T) { return 'Si cada uno hubiera tomado dos tazas de chocolate caliente al día, serían ' + nf.format(T / DIA * 4) + ' tazas. Con gusto me tomaría todas contigo.'; },
+    function (T, ah) { return 'He visto ' + nf.format(Math.floor(T / DIA)) + ' amaneceres desde que te conocí, y hemos compartido ' + nf.format(sabados(T, ah)) + ' sábados.'; },
+    function (T) { return 'Llevamos ' + nf2.format(T / (7 * DIA)) + ' semanas juntos, el ' + nf2.format(T / (365.25 * DIA) * 100) + ' % de un año.'; },
+    function (T) { return 'Eso equivale a ' + nf.format(T / 21e4) + ' canciones de tres minutos y medio, y quisiera escuchar muchas más a tu lado.'; },
+    function (T) { return 'En total: ' + nf.format(T / DIA) + ' días, ' + nf.format(T / 36e5) + ' horas, ' + nf.format(T / 6e4) + ' minutos o ' + nf.format(T / 1000) + ' segundos de tenerte en mi vida.'; },
     function (T, ah) {
       var y = ah.getFullYear(), n = new Date(y, 11, 25);
-      if (ah.getMonth() === 11 && ah.getDate() === 25) return 'Hoy es Navidad. Feliz Navidad.';
+      if (ah.getMonth() === 11 && ah.getDate() === 25) return 'Hoy es Navidad, y la estoy pasando contigo. Feliz Navidad.';
       if (ah >= new Date(y, 11, 26)) n = new Date(y + 1, 11, 25);
-      return 'Faltan ' + diasHasta(n, ah) + ' días para la Navidad (25 de diciembre).';
+      return 'Faltan ' + diasHasta(n, ah) + ' días para la Navidad (25 de diciembre) y quiero vivirla contigo.';
     },
-    function (T, ah) { return 'Faltan ' + diasHasta(new Date(ah.getFullYear() + 1, 0, 1), ah) + ' días para recibir el Año Nuevo.'; },
+    function (T, ah) { return 'Faltan ' + diasHasta(new Date(ah.getFullYear() + 1, 0, 1), ah) + ' días para recibir el Año Nuevo, y quiero recibirlo a tu lado.'; },
     function (T, ah) {
       var p = proximoMes(ah), r = p - ah;
-      return 'Su próximo mesiversario es el ' + p.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) + ': faltan ' + Math.floor(r / DIA) + ' d, ' + Math.floor(r % DIA / 36e5) + ' h, ' + Math.floor(r % 36e5 / 6e4) + ' min y ' + Math.floor(r % 6e4 / 1e3) + ' s.';
+      return 'Nuestro próximo mesiversario es el ' + p.toLocaleDateString('es-CO', { day: 'numeric', month: 'long' }) + ': faltan ' + Math.floor(r / DIA) + ' d, ' + Math.floor(r % DIA / 36e5) + ' h, ' + Math.floor(r % 36e5 / 6e4) + ' min y ' + Math.floor(r % 6e4 / 1e3) + ' s.';
     },
+    function (T) { return 'La luz del Sol tarda unos 8 minutos en llegar a la Tierra; en ' + nf.format(T / 6e4 / 8) + ' viajes así, mi cariño por ti no ha dejado de crecer.'; },
+    function (T) { return 'Un rayo de luz podría dar la vuelta a la Tierra 7,5 veces en un segundo; en el tiempo que llevamos juntos habría dado ' + nf.format(T / 1000 * 7.5) + ' vueltas.'; },
+    function (T) { return 'Hemos compartido unas ' + nf.format(T / DIA * 3) + ' comidas (tres al día), y las mejores son las que hacemos juntos.'; },
+    function (T) { return 'Un pulpo tiene tres corazones; con los dos nuestros, juntos sumamos más latidos que cualquier pulpo: unos ' + nf.format(T / 6e4 * 70 * 2) + '.'; },
+    function (T) { return 'Si cada día me hubieras regalado una sonrisa, serían ' + nf.format(Math.floor(T / DIA)) + ' sonrisas, y aun así me pareces poco.'; },
+    function (T) { return 'En promedio una persona ríe unas 15 veces al día; contigo seguro han sido más de ' + nf.format(Math.floor(T / DIA) * 15) + ' risas.'; },
+    function (T) { return 'La Estrella Polar está a unos 430 años luz; yo en cambio te tengo a un abrazo de distancia y cuento ' + nf.format(Math.floor(T / DIA)) + ' días a tu lado.'; },
+    function (T) { return 'Los copos de nieve nunca son idénticos, igual que tú: en ' + nf.format(Math.floor(T / DIA)) + ' días no he conocido a nadie como tú.'; },
+    function (T) { return 'En ' + nf.format(Math.floor(T / DIA)) + ' días nuestra historia lleva ' + nf.format(T / 1000) + ' segundos escritos, y quiero muchísimos más.'; },
+    function (T) { return 'El primer árbol de Navidad con luces eléctricas se montó en 1882; yo le puse luces a este para que lo vieras brillar.'; },
+    function (T, ah) { var fin = new Date(ah.getFullYear(), 11, 24, 23, 59, 59); if (ah > fin) fin = new Date(ah.getFullYear() + 1, 11, 24, 23, 59, 59); return 'Para llegar a la Nochebuena faltan ' + nf.format(Math.floor((fin - ah) / 36e5)) + ' horas; ojalá pueda pasarla a tu lado.'; },
     function (T, ah) {
       var a = proximoAniv(ah), n = a.getFullYear() - INICIO.getFullYear(), pct = Math.min(100, T / (a - INICIO) * 100);
-      return 'Faltan ' + diasHasta(a, ah) + ' días para ' + (n === 1 ? 'su primer aniversario' : 'su aniversario número ' + n) + ' (' + fechaLarga(a) + '). Van ' + nf2.format(pct) + ' % del camino.';
+      return 'Faltan ' + diasHasta(a, ah) + ' días para ' + (n === 1 ? 'nuestro primer aniversario' : 'nuestro aniversario número ' + n) + ' (' + fechaLarga(a) + '). Ya vamos ' + nf2.format(pct) + ' % del camino.';
     }
   ];
 
@@ -283,28 +415,57 @@ import * as THREE from 'three';
     ctrl.appendChild(bPausa); ctrl.appendChild(bRei); ctrl.appendChild(bCer);
     ov.appendChild(ctrl);
 
+    var yo = PROTAGONISTAS[0], tu = PROTAGONISTAS[1];
     var persp = el('div', 'nvx-sw-persp'), plano = el('div', 'nvx-sw-plano'), texto = el('div', 'nvx-sw-texto');
     function linea(cls, txt) { var p = el('p', cls, txt); texto.appendChild(p); return p; }
+
     linea('nvx-sw-peq', 'UNA NOCHE DE NAVIDAD');
-    linea('nvx-sw-peq', 'Y UNA HISTORIA DE AMOR');
+    linea('nvx-sw-peq', 'Y LO QUE QUIERO DECIRTE');
     linea('nvx-sw-sec', 'PROTAGONISTAS');
-    linea('nvx-sw-h1', PROTAGONISTAS.map(function (p) { return p.nombre; }).join(' y '));
-    PROTAGONISTAS.forEach(function (p) { linea('', p.nombre + ', ' + p.edad + ' años'); });
-    linea('nvx-sw-sec', 'JUNTOS DESDE');
+    linea('nvx-sw-h1', yo.nombre + ' y ' + tu.nombre);
+    linea('', 'Yo, ' + yo.nombre + ', de ' + yo.edad + ' años');
+    linea('', 'Y tú, ' + tu.nombre + ', de ' + tu.edad + ' años');
+    linea('nvx-sw-sec', 'DESDE QUE TE CONOCÍ');
     linea('', fechaLarga(INICIO));
-    linea('nvx-sw-sec', 'TIEMPO JUNTOS');
+    linea('', 'Ese día mi vida empezó a tener otro color.');
+
+    linea('nvx-sw-sec', 'LO QUE QUIERO DECIRTE');
+    linea('', tu.nombre + ', hice este pequeño mundo de luz para ti.');
+    linea('', 'No sé decir con palabras lo mucho que me importas, así que lo escribí con código, nieve y estrellas.');
+    linea('', 'Contigo aprendí que lo mejor de la Navidad no son los regalos, sino con quién quieres compartirla.');
+    linea('', 'Gracias por tu paciencia, por tus risas y por quedarte a mi lado incluso en los días difíciles.');
+    linea('', 'Esta Navidad solo deseo una cosa: seguir sumando días contigo.');
+    linea('', 'Me encanta cómo haces que lo simple se vuelva especial: un mensaje tuyo, una risa, un "buenos días".');
+    linea('', 'Contigo entendí que el hogar no siempre es un lugar; a veces es una persona.');
+    linea('', 'Si pudiera pedirle un deseo a la primera estrella de esta noche, sería verte feliz todos los días.');
+    linea('', 'Gracias por ser mi calma cuando todo se acelera y mi mejor motivo para sonreír.');
+    linea('', 'Prometo cuidarte, escucharte y seguir eligiéndote cada día.');
+
+    linea('nvx-sw-sec', 'TODO ESTE TIEMPO');
     var lineaTiempo = linea('nvx-sw-grande', '');
-    linea('', 'Calculado con la fecha y hora de tu equipo.');
-    linea('nvx-sw-sec', 'CURIOSIDADES');
+    linea('', 'Es el tiempo que llevamos juntos hasta el día de hoy.');
+    linea('nvx-sw-sec', 'LO QUE HEMOS VIVIDO');
     var items = CURIOSIDADES.map(function () { return linea('', ''); });
+
     linea('nvx-sw-sec', 'FIN');
-    linea('', 'Feliz Navidad para ustedes.');
+    linea('nvx-sw-grande', 'Feliz Navidad, ' + tu.nombre + '.');
+    linea('', 'TE AMO.');
     linea('', ' ');
     plano.appendChild(texto); persp.appendChild(plano); ov.appendChild(persp);
 
     var hud = el('div', 'nvx-sw-hud'), hudTxt = el('span');
-    hud.appendChild(el('span', 'nvx-sw-hud-et', 'JUNTOS HACE')); hud.appendChild(hudTxt);
+    hud.appendChild(el('span', 'nvx-sw-hud-et', 'LLEVAMOS JUNTOS')); hud.appendChild(hudTxt);
     ov.appendChild(hud);
+
+    function pintar(completo) {
+      var ahora = new Date(), T = Math.max(0, ahora - INICIO), t = textoTiempo(diferencia(INICIO, ahora));
+      hudTxt.textContent = t;
+      if (completo) {
+        lineaTiempo.textContent = t;
+        for (var k = 0; k < CURIOSIDADES.length; k++) items[k].textContent = CURIOSIDADES[k](T, ahora);
+      }
+    }
+    pintar(true);
 
     var prevCred = focoPrevio || document.activeElement;
     cerrarModal();
@@ -316,8 +477,8 @@ import * as THREE from 'three';
 
     var ph = plano.clientHeight, ch = texto.scrollHeight;
     texto.style.setProperty('--ini', ph + 'px');
-    texto.style.setProperty('--fin', (-ch) + 'px');
-    texto.style.setProperty('--dur', ((ph + ch) / 38) + 's');
+    texto.style.setProperty('--fin', (-(ch + ph * 0.35)) + 'px');
+    texto.style.setProperty('--dur', ((ph + ch + ph * 0.35) / 34) + 's');
 
     bCer.onclick = cerrarModal;
     bPausa.onclick = function () { ov.classList.toggle('nvx-sw-pausa'); bPausa.textContent = ov.classList.contains('nvx-sw-pausa') ? 'Continuar' : 'Pausa'; };
@@ -326,12 +487,7 @@ import * as THREE from 'three';
     var fr = 0;
     function tic() {
       if (!document.body.contains(ov)) return;
-      var ahora = new Date(), T = Math.max(0, ahora - INICIO), t = textoTiempo(diferencia(INICIO, ahora));
-      hudTxt.textContent = t;
-      if (fr++ % 3 === 0) {
-        lineaTiempo.textContent = t;
-        for (var k = 0; k < CURIOSIDADES.length; k++) items[k].textContent = CURIOSIDADES[k](T, ahora);
-      }
+      pintar(fr++ % 3 === 0);
       requestAnimationFrame(tic);
     }
     tic();
@@ -663,6 +819,7 @@ import * as THREE from 'three';
     [
       'Decora el árbol eligiendo adornos y haciendo clic sobre él.',
       'Toca la casa iluminada para abrirla y armar el pesebre.',
+      'Toca a Santa Claus, el que da vueltas, para que te entregue un cupón.',
       'Usa los botones 1 a 5 (o las teclas 1-5) para volar entre zonas.',
       'Toca el monumento de mensajes o los bailarines para descubrir sorpresas.',
       'Doble clic en el paisaje lanza confeti; tecla H oculta la interfaz; Espacio pausa la rotación.'
@@ -700,6 +857,142 @@ import * as THREE from 'three';
     });
   }
 
+  /* ---------- Santa Claus: al tocarlo reparte un cupon ---------- */
+  function crearSanta(scene) {
+    var santas = [], rc = new THREE.Raycaster(), v2 = new THREE.Vector2(), wp = new THREE.Vector3(), ws = new THREE.Vector3();
+    var ocupado = false, down = null, ultimoMov = 0, intentos = 0;
+
+    var st = document.createElement('style');
+    st.textContent =
+      '.nvx-jo{position:fixed;z-index:90;transform:translate(-50%,-100%);pointer-events:none;padding:10px 16px;border-radius:16px;background:#fff4dc;color:#7d1219;font:700 18px Georgia,serif;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:nvx-jo .35s cubic-bezier(.3,1.6,.5,1) both}' +
+      '.nvx-jo::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff4dc}' +
+      '@keyframes nvx-jo{from{opacity:0;scale:.3}to{opacity:1;scale:1}}';
+    document.head.appendChild(st);
+
+    // Santa se reconoce por la hebilla dorada de su cinturon (caja metalica de ~0.13 x 0.11 x 0.04)
+    function buscar() {
+      var hallados = [], tam = new THREE.Vector3();
+      scene.traverse(function (o) {
+        if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.parent) return;
+        var m = o.material;
+        if (!m || Array.isArray(m) || m.metalness !== 1 || !m.color || m.color.getHex() !== 0xffc84a) return;
+        var gg = o.geometry;
+        if (!gg.boundingBox) gg.computeBoundingBox();
+        gg.boundingBox.getSize(tam);
+        if (Math.abs(tam.x - 0.13) < 0.03 && Math.abs(tam.y - 0.11) < 0.03 && tam.z < 0.08 && hallados.indexOf(o.parent) < 0) hallados.push(o.parent);
+      });
+      if (hallados.length) return hallados;
+      // Respaldo: entre los personajes con barba (malla instanciada de conos), Santa es el que tiene mas piezas
+      var grupos = [];
+      scene.traverse(function (o) {
+        if (o.isInstancedMesh && o.geometry && o.geometry.type === 'ConeGeometry' && o.count >= 100 && o.parent && grupos.indexOf(o.parent) < 0) grupos.push(o.parent);
+      });
+      if (grupos.length) {
+        var max = 0, min = 1e9;
+        grupos.forEach(function (g) { max = Math.max(max, g.children.length); min = Math.min(min, g.children.length); });
+        if (max > min) return grupos.filter(function (g) { return g.children.length === max; });
+      }
+      return [];
+    }
+
+    var hc = document.createElement('canvas'); hc.width = hc.height = 64;
+    var hx = hc.getContext('2d'), hg = hx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    hg.addColorStop(0, 'rgba(255,255,255,1)'); hg.addColorStop(0.35, 'rgba(255,255,255,.35)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+    hx.fillStyle = hg; hx.fillRect(0, 0, 64, 64);
+    var haloTex = new THREE.CanvasTexture(hc);
+    function marcar(g) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffd36b, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.position.set(0, 0.85, 0); sp.scale.set(2.2, 2.2, 1); sp.raycast = function () {}; g.add(sp);
+      var zona = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 8), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      zona.position.set(0, 0.85, 0); g.add(zona);
+      animar.push(function (t) { sp.material.opacity = ocupado ? 0.85 : 0.2 + 0.14 * Math.sin(t * 2.2); });
+    }
+
+    function grupoDe(o) { while (o) { if (santas.indexOf(o) >= 0) return o; o = o.parent; } return null; }
+    function golpe(e) {
+      var c = e.target;
+      if (!camara || !santas.length || !c || c.tagName !== 'CANVAS' || c.id === 'nvx-confeti') return null;
+      var r = c.getBoundingClientRect();
+      v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      rc.setFromCamera(v2, camara);
+      var h = rc.intersectObjects(santas, true);
+      return h.length ? grupoDe(h[0].object) : null;
+    }
+
+    function chispas(p) {
+      var N = 50, pos = new Float32Array(N * 3), vel = [];
+      for (var i = 0; i < N; i++) {
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+        vel.push({ x: (Math.random() - 0.5) * 4, y: Math.random() * 4 + 1, z: (Math.random() - 0.5) * 4 });
+      }
+      var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      var mat = new THREE.PointsMaterial({ size: 0.3, color: 0xffe9b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+      var t0 = performance.now(), last = t0;
+      var f = function () {
+        var now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+        var life = (now - t0) / 1400;
+        if (life >= 1) { scene.remove(pts); geo.dispose(); mat.dispose(); var ix = animar.indexOf(f); if (ix >= 0) animar.splice(ix, 1); return; }
+        for (var i = 0; i < N; i++) {
+          vel[i].y -= 4 * dt;
+          pos[i * 3] += vel[i].x * dt; pos[i * 3 + 1] += vel[i].y * dt; pos[i * 3 + 2] += vel[i].z * dt;
+        }
+        geo.attributes.position.needsUpdate = true; mat.opacity = 1 - life;
+      };
+      animar.push(f);
+    }
+
+    function lanzar(g) {
+      if (ocupado || modalEl) return;
+      ocupado = true;
+      g = g || santas[0] || null;
+      var b = el('div', 'nvx-jo', '¡Jo, jo, jo! Tengo algo para ti');
+      document.body.appendChild(b);
+      if (g) { g.getWorldPosition(wp); g.getWorldScale(ws); chispas(new THREE.Vector3(wp.x, wp.y + 1.2 * ws.y, wp.z)); }
+      if (window.NavidadSonidos) window.NavidadSonidos.destello();
+      var f = function () {
+        if (g && camara) {
+          g.getWorldPosition(wp); g.getWorldScale(ws); wp.y += 1.95 * ws.y; wp.project(camara);
+          if (wp.z < 1) { b.style.left = ((wp.x * 0.5 + 0.5) * window.innerWidth) + 'px'; b.style.top = ((-wp.y * 0.5 + 0.5) * window.innerHeight - 6) + 'px'; }
+        } else { b.style.left = '50%'; b.style.top = '30%'; }
+      };
+      f(); animar.push(f);
+      setTimeout(function () {
+        b.remove(); var ix = animar.indexOf(f); if (ix >= 0) animar.splice(ix, 1);
+        ocupado = false; mostrarCupon();
+      }, 1500);
+    }
+    regaloDisparar = function () { lanzar(null); };
+
+    window.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY }; }, true);
+    window.addEventListener('pointerup', function (e) {
+      if (!down) return;
+      var mov = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+      if (mov >= 6) return;
+      var g = golpe(e);
+      if (g) lanzar(g);
+    }, true);
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse' || !santas.length) return;
+      var now = performance.now(); if (now - ultimoMov < 90) return; ultimoMov = now;
+      var c = e.target;
+      if (!c || c.tagName !== 'CANVAS' || c.id === 'nvx-confeti') return;
+      c.style.cursor = (!ocupado && golpe(e)) ? 'pointer' : '';
+    }, true);
+
+    function intentar() {
+      var h = buscar();
+      if (h.length) { santas = h; window.__santas = h; h.forEach(marcar); console.info('Santa Claus encontrado:', h.length); return true; }
+      return false;
+    }
+    if (!intentar()) {
+      var t = setInterval(function () {
+        if (intentar()) clearInterval(t);
+        else if (++intentos > 25) { clearInterval(t); console.warn('No se encontró a Santa Claus en la escena.'); }
+      }, 1000);
+    }
+  }
+
   function esperarEscena() {
     var t = setInterval(function () {
       var m = window.__muneco;
@@ -708,6 +1001,7 @@ import * as THREE from 'three';
         escena = m.parent;
         enganchar(escena); decorar(escena);
         try { decorarEspacios(escena); } catch (e) { console.warn('Decoracion de espacios:', e); }
+        try { crearSanta(escena); } catch (e) { console.warn('Santa:', e); }
         bailarines(escena);
       }
     }, 300);
@@ -716,10 +1010,11 @@ import * as THREE from 'three';
   /* ---------- Panel ---------- */
   function iniciar() {
     estilosCreditos();
+    estilosRegalo();
     var p = el('div'); p.id = 'nvx-panel'; p.hidden = true;
     var c = el('div', 'nvx-cuenta'); p.appendChild(c);
+    contCup = el('div', 'nvx-cup-cont'); p.appendChild(contCup); actualizarContCup();
     [
-      ['regalo', 'Regalo sorpresa'],
       ['deseo', 'Pedir un deseo'],
       ['enlace', 'Dedicar mensaje'],
       ['qr', 'Compartir / QR'],

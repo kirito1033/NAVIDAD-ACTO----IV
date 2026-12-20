@@ -49,7 +49,7 @@
     cont.textContent=(idx+1)+' / '+lista.length;
     if(lista.length>1){var n=new Image();n.src=url(lista[(idx+1)%lista.length])}
   }
-  function programar(){clearInterval(timer);if(lista&&lista.length>1)timer=setInterval(function(){idx=(idx+1)%lista.length;mostrar()},5000)}
+  
   function ir(d){idx=(idx+d+lista.length)%lista.length;mostrar();programar()}
   function cerrar(){
     if(!visor||visor.hidden)return;
@@ -61,7 +61,7 @@
       if(!l.length){aviso('Agrega tus fotos en la carpeta fotos/ y escribe sus nombres en fotos/fotos.json');return}
       ultimoFoco=document.activeElement;
       crear();
-      idx=idx<0?Math.floor(Math.random()*l.length):(idx+1)%l.length;
+      idx=idx=0;
       fallos=0;visor.hidden=false;mostrar();programar();
       visor.querySelector('.nv-v-cerrar').focus();
     });

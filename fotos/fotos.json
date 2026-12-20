@@ -1,1 +1,15 @@
-[]
+[
+  { "src": "foto1.jpeg", "texto": "Contigo aprendí que el amor no hace ruido,\nllega en silencio y se queda a vivir.\nHoy te agradezco cada día a tu lado,\ny todos los que todavía vamos a vivir." },
+  { "src": "foto2.jpeg", "texto": "No sé qué tiene tu forma de mirarme,\npero todo en mí se acomoda y se calma.\nSi me preguntan dónde está mi lugar favorito,\nle respondo con tu nombre y una sonrisa." },
+  { "src": "foto3.jpeg", "texto": "Gracias por ser mi calma en los días largos,\nmi risa en los momentos difíciles,\ny mi mejor razón para esperar el mañana\ncon el corazón abierto y las manos juntas." },
+  { "src": "foto4.jpeg", "texto": "Hay momentos que el tiempo no se lleva,\nporque el corazón los guarda en un rincón.\nEste es uno de ellos: sencillo y verdadero,\nde esos que se recuerdan toda la vida." },
+  { "src": "foto5.jpeg", "texto": "Amar es elegirte cada mañana,\nincluso cuando el día no empieza bien.\nY contigo, hasta lo simple se vuelve especial,\nporque todo cambia cuando estás tú." },
+  { "src": "foto6.jpeg", "texto": "Tu sonrisa es mi parte favorita del día,\nmi razón para mirar hacia adelante.\nQue nunca se apague esa luz que tienes,\nporque con ella todo me parece posible." },
+  { "src": "foto7.jpeg", "texto": "Si me dieran a elegir otra vez,\nvolvería a caminar hacia ti.\nNo cambiaría ningún paso del camino,\nporque todos me trajeron hasta aquí." },
+  { "src": "foto8.jpeg", "texto": "No necesito grandes promesas,\nme basta saber que estás cerca.\nEl amor verdadero es esto:\nun lugar tranquilo donde puedo ser yo." },
+  { "src": "foto9.jpeg", "texto": "Juntos todo pesa menos,\njuntos todo brilla más.\nQue la vida nos regale tiempo\npara querernos sin medida ni final." },
+  { "src": "foto10.jpeg", "texto": "Si pudiera pedir un solo deseo\nno pediría riquezas ni grandeza:\npediría seguir despertando a tu lado\ny que nunca se acabe esta sencilla belleza." },
+  { "src": "foto11.jpeg", "texto": "Cada recuerdo contigo es un tesoro,\nuna página que quiero volver a leer.\nY aún quedan tantas por escribir,\nlas más bonitas están por suceder." },
+  { "src": "foto12.jpeg", "texto": "Eres mi abrazo en los días fríos,\nmi pausa cuando el mundo va deprisa.\nGracias por quedarte, por cuidarme,\npor hacer de lo cotidiano una caricia." },
+  { "src": "foto13.jpeg", "texto": "Que esta Navidad nos encuentre juntos,\ncon el corazón lleno y el alma en paz.\nPorque lo que más me importa de este mundo\nes tenerte cerca y verte feliz." }
+]
