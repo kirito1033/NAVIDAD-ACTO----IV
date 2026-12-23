@@ -1,3 +1,8 @@
 [
-  { "archivo": "Loco.mp4", "nombre": "Video de la familia" }
+  { "archivo": "Loco.mp4", "nombre": "Loco" },
+  { "archivo": "Eres Mi Sueño.mp4", "nombre": "Eres Mi Sueño" },
+  { "archivo": "Mis cinco sentidos.mp4", "nombre": "Mis cinco sentidos" },
+  { "archivo": "Ti Amo.mp4", "nombre": "Ti Amo" },
+  { "archivo": "Tu Jardín con enanitos.mp4", "nombre": "Tu Jardín con enanitos" },
+  { "archivo": "Accidentally In Love.mp4", "nombre": "Accidentally In Love" }
 ]

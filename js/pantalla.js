@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+
 // Los videos se cargan SOLO desde la carpeta videos/ del proyecto.
 // Los nombres de archivo se listan en videos/videos.json (ver videos/LEEME.txt).
 // No existe subida de archivos ni enlaces externos.
@@ -13,15 +14,18 @@ function nombreValido(n) {
   return EXT.some(e => l.endsWith(e));
 }
 
+
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const mm = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7 }, o));
 const bright = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false });
+
 
 export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   const W = 20, H = 11.25, SY = 5, CY = SY + H / 2;
   const dir = new THREE.Vector3(mirar.x - pos.x, 0, mirar.z - pos.z).normalize();
   const yaw = Math.atan2(dir.x, dir.z), cs = Math.cos(yaw), sn = Math.sin(yaw);
   const toWorld = (dx, dz) => ({ x: pos.x + dx * cs + dz * sn, z: pos.z - dx * sn + dz * cs });
+
 
   let minY = 1e9, maxY = -1e9;
   [-16, 0, 16].forEach(dx => [-4, 4, 10, 18].forEach(dz => { const w = toWorld(dx, dz), y = groundY(w.x, w.z); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }));
@@ -32,6 +36,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   const concrete = mm(0x6b6f7a, { roughness: .95 }), steel = mm(0x2a2d36, { metalness: .6, roughness: .45 }), snow = mm(0xf2f6ff, { roughness: .95 });
   const colum = (x, z, w, d, top, mat) => box(w, top - yb, d, mat, x, yb + (top - yb) / 2, z);
 
+
   // Base y gradas
   colum(0, 0, 36, 7, .2, concrete); box(36, .12, 7, snow, 0, .25, 0);
   const seatCols = [mm(0xc1121f, { roughness: .5 }), mm(0x1f7a3a, { roughness: .5 })];
@@ -40,6 +45,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     colum(0, z, 30, 2.8, top, concrete); box(30, .1, 2.8, snow, 0, top + .05, z);
     for (let k = 0; k < 16; k++) box(1.5, .9, .9, seatCols[(k + i) % 2], -14.1 + k * 1.88, top + .55, z + .3);
   }
+
 
   // Columnas, travesaños y refuerzos
   [-1, 1].forEach(s => {
@@ -50,12 +56,46 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   [3.6, 17.8].forEach(y => box(25, .7, 1.2, steel, 0, y, -1.6));
   for (let i = 0; i < 6; i++) { const d = box(.25, 8.5, .25, steel, -10 + i * 4, 10.7, -1.7); d.rotation.z = (i % 2 ? .75 : -.75); }
 
+
   // Caja de la pantalla, pantalla y marco
   box(W + 1.6, H + 1.6, 1.2, steel, 0, CY, -.7);
   box(W + 2.2, .35, 1.6, snow, 0, SY + H + .95, -.7);
   const screenMat = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false });
   const screen = add(new THREE.PlaneGeometry(W, H), screenMat, 0, CY, -.09);
   const hit = box(W + 1.6, H + 1.6, 1.4, steel, 0, CY, -.7); hit.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+
+  // Controles sobre la pantalla: flechas, play/pausa, titulo y barra de progreso
+  const oc = document.createElement('canvas'); oc.width = 1024; oc.height = 576;
+  const ox = oc.getContext('2d'), oTex = new THREE.CanvasTexture(oc); oTex.colorSpace = THREE.SRGBColorSpace;
+  const oMat = new THREE.MeshBasicMaterial({ map: oTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
+  const overlay = add(new THREE.PlaneGeometry(W, H), oMat, 0, CY, -.06);
+  overlay.renderOrder = 5; overlay.visible = false; overlay.raycast = () => { };
+  let ctrl = 0, toqueT = -100, lastT = 0, uvX = null, uvY = null;
+
+  function dibujarOverlay() {
+    ox.clearRect(0, 0, 1024, 576);
+    const total = lista.length;
+    const circ = (x, r) => { ox.fillStyle = 'rgba(8,12,30,.62)'; ox.beginPath(); ox.arc(x, 288, r, 0, 7); ox.fill(); ox.lineWidth = 4; ox.strokeStyle = 'rgba(255,211,107,.9)'; ox.stroke(); };
+    circ(100, 62); circ(924, 62); circ(512, 74);
+    ox.strokeStyle = '#ffe9b0'; ox.lineWidth = 14; ox.lineCap = 'round'; ox.lineJoin = 'round';
+    ox.beginPath(); ox.moveTo(112, 254); ox.lineTo(84, 288); ox.lineTo(112, 322); ox.stroke();
+    ox.beginPath(); ox.moveTo(912, 254); ox.lineTo(940, 288); ox.lineTo(912, 322); ox.stroke();
+    ox.fillStyle = '#ffe9b0';
+    if (usandoVideo && !video.paused) { ox.fillRect(484, 252, 18, 72); ox.fillRect(522, 252, 18, 72); }
+    else { ox.beginPath(); ox.moveTo(494, 246); ox.lineTo(494, 330); ox.lineTo(550, 288); ox.closePath(); ox.fill(); }
+    const g = ox.createLinearGradient(0, 470, 0, 576); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.8)');
+    ox.fillStyle = g; ox.fillRect(0, 470, 1024, 106);
+    ox.textBaseline = 'middle'; ox.textAlign = 'left'; ox.fillStyle = '#fff'; ox.font = '700 30px Trebuchet MS, sans-serif';
+    const nombre = (usandoVideo && lista[idx]) ? lista[idx].nombre : (total ? 'Toca el centro para empezar' : 'Sin videos');
+    ox.fillText(nombre.length > 46 ? nombre.slice(0, 45) + '…' : nombre, 36, 520);
+    ox.textAlign = 'right'; ox.fillStyle = '#ffd36b';
+    if (total) ox.fillText((Math.max(idx, 0) + 1) + ' / ' + total, 988, 520);
+    ox.fillStyle = 'rgba(255,255,255,.25)'; ox.fillRect(36, 550, 952, 8);
+    if (usandoVideo && video.duration) { ox.fillStyle = '#ffd36b'; ox.fillRect(36, 550, 952 * (video.currentTime / video.duration), 8); }
+    oTex.needsUpdate = true;
+  }
+
 
   // Marquesina superior (letrero LED con texto que se desplaza)
   box(W + 1.6, 2.8, 1.0, steel, 0, 19.2, -.6);
@@ -74,6 +114,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     bTex.needsUpdate = true;
   }
 
+
   // Luces LED alrededor de la pantalla
   const NL = 76, bulbG = new THREE.SphereGeometry(.2, 8, 6);
   const leds = new THREE.InstancedMesh(bulbG, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), NL); leds.frustumCulled = false; root.add(leds);
@@ -86,6 +127,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   }
   const ledCols = [new THREE.Color(2.2, .3, .3), new THREE.Color(2.2, 1.7, .4), new THREE.Color(.4, 2, .6), new THREE.Color(2, 2, 2)], tmpC = new THREE.Color();
 
+
   // Reflectores de estadio
   const lampMat = bright(1.9, 1.75, 1.45);
   [-1, 1].forEach(s => {
@@ -93,6 +135,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     box(8, 4.2, .6, steel, 0, 0, 0, bar);
     for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) add(new THREE.SphereGeometry(.42, 10, 8), lampMat, -3.2 + c * 1.6, 1.3 - r * 1.3, .4, bar);
   });
+
 
   // Guirnaldas, moños y decoración navideña
   function guirnalda(y, sag, z) {
@@ -111,6 +154,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   }
   moño(-W / 2 - .8, SY + H + .8, 1.6); moño(W / 2 + .8, SY + H + .8, 1.6); moño(-W / 2 - .8, SY - .2, 1.3); moño(W / 2 + .8, SY - .2, 1.3);
   moño(0, 21.3, 1.4);
+
 
   // Árboles decorados a los lados
   [-1, 1].forEach(s => {
@@ -134,6 +178,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     add(new THREE.TubeGeometry(cp, 60, .45, 12), new THREE.MeshStandardMaterial({ map: ct, roughness: .25 }), s * 14.6, 0, 3.5);
   });
 
+
   // Contenido de la pantalla: animación navideña por defecto, o video de la carpeta
   const dc = document.createElement('canvas'); dc.width = 640; dc.height = 360;
   const dx = dc.getContext('2d'), dTex = new THREE.CanvasTexture(dc); dTex.colorSpace = THREE.SRGBColorSpace;
@@ -145,17 +190,19 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     dx.textAlign = 'center'; dx.shadowColor = '#ffb300'; dx.shadowBlur = 24; dx.fillStyle = '#ffe9b0';
     dx.font = '700 70px Georgia, serif'; dx.fillText('Feliz Navidad', 320, 170);
     dx.shadowBlur = 0;
-    dx.fillStyle = '#9fb0d0'; dx.font = '22px Trebuchet MS, sans-serif';
-    dx.fillText('Toca la pantalla para ver los videos', 320, 290);
+    dx.fillStyle = '#9fb0d0'; dx.font = '19px Trebuchet MS, sans-serif';
+    dx.fillText('Toca el centro para reproducir · los lados cambian de video', 320, 290);
     dTex.needsUpdate = true;
   }
   screenMat.map = dTex;
+
 
   // Reproductor
   const video = document.createElement('video');
   video.playsInline = true; video.crossOrigin = 'anonymous'; video.preload = 'auto'; video.volume = .8;
   const vTex = new THREE.VideoTexture(video); vTex.colorSpace = THREE.SRGBColorSpace;
   const lista = []; let idx = -1, usandoVideo = false, visible = false, frame = 0;
+
 
   // Panel HTML de control
   const st = document.createElement('style');
@@ -177,6 +224,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   const estado = t => { $('vpEstado').textContent = t; };
   const estadoInicial = () => estado(lista.length ? 'Videos de la carpeta videos. Elige uno de la lista.' : 'No hay videos. Copia tus archivos .mp4 o .webm a la carpeta videos del proyecto y escribe sus nombres en videos/videos.json.');
 
+
   function render() {
     $('vpLista').innerHTML = '';
     lista.forEach((v, i) => { const li = document.createElement('li'); li.textContent = (i + 1) + '. ' + v.nombre; if (i === idx) li.className = 'on'; li.onclick = () => reproducir(i); $('vpLista').appendChild(li); });
@@ -190,12 +238,13 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     estado('Reproduciendo: ' + lista[i].nombre); render();
   }
   function siguiente() { if (!lista.length) return; reproducir((idx + 1) % lista.length); }
-  function anterior() { if (!lista.length) return; reproducir((idx - 1 + lista.length) % lista.length); }
+  function anterior() { if (!lista.length) return; reproducir(idx < 0 ? lista.length - 1 : (idx - 1 + lista.length) % lista.length); }
   function alternar() {
     if (!usandoVideo) { if (lista.length) reproducir(Math.max(0, idx)); else abrirPanel(); return; }
     if (video.paused) video.play().catch(() => { }); else video.pause();
   }
   function abrirPanel() { panel.hidden = false; render(); }
+
 
   // Carga la lista desde la carpeta videos/ (unica fuente permitida)
   function cargarCarpeta() {
@@ -211,6 +260,7 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   cargarCarpeta().then(() => { render(); estadoInicial(); });
   estadoInicial();
 
+
   $('vpCerrar').onclick = () => { panel.hidden = true; };
   $('vpPlay').onclick = alternar; $('vpNext').onclick = siguiente; $('vpPrev').onclick = anterior;
   $('vpVol').oninput = e => { video.volume = parseFloat(e.target.value); };
@@ -219,11 +269,31 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
   video.addEventListener('ended', () => { if (lista.length > 1) siguiente(); else { usandoVideo = false; screenMat.map = dTex; screenMat.needsUpdate = true; render(); } });
   video.addEventListener('play', render); video.addEventListener('pause', render);
   video.addEventListener('error', () => estado('No se pudo reproducir ese video. Revisa que el archivo exista en la carpeta videos y que sea .mp4 o .webm.'));
+  // Teclado: N = siguiente video, P = video anterior
+  document.addEventListener('keydown', e => {
+    if (!visible || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+    if (e.key === 'n' || e.key === 'N') siguiente(); else if (e.key === 'p' || e.key === 'P') anterior();
+  });
 
-  const ray = new THREE.Raycaster();
+
   return {
-    tocado(r) { if (!root.visible) return false; return r.intersectObjects([screen, hit], false).length > 0; },
-    clic() { alternar(); },
+    // Guarda en que parte de la pantalla se toco (uvX: izquierda a derecha, uvY: abajo a arriba)
+    tocado(r) {
+      if (!root.visible) return false;
+      const hs = r.intersectObjects([screen, hit], false);
+      if (!hs.length) return false;
+      const s = hs.find(h => h.object === screen);
+      uvX = s && s.uv ? s.uv.x : null; uvY = s && s.uv ? s.uv.y : null;
+      return true;
+    },
+    clic() {
+      const ocultos = ctrl < .3 && usandoVideo && !video.paused;
+      toqueT = lastT;
+      if (ocultos) return;
+      if (uvX === null) { alternar(); return; }
+      if (uvY < .14 && usandoVideo && video.duration) { video.currentTime = video.duration * clamp01((uvX - .035) / .93); return; }
+      if (uvX < .2) anterior(); else if (uvX > .8) siguiente(); else alternar();
+    },
     alternar, abrirPanel,
     tieneVideo() { return usandoVideo; },
     setModo(m) { visible = (m === 'scene'); root.visible = visible; if (!visible && usandoVideo && !video.paused) video.pause(); },
@@ -236,6 +306,11 @@ export function crearPantalla({ scene, camera, groundY, pos, mirar }) {
     update(dt, t) {
       if (!visible) return;
       frame++;
+      lastT = t;
+      const quiere = (t - toqueT < 3.5) || (usandoVideo && video.paused);
+      ctrl += ((quiere ? 1 : 0) - ctrl) * Math.min(1, dt * 8);
+      oMat.opacity = ctrl; overlay.visible = ctrl > .01;
+      if (overlay.visible && frame % 3 === 0) dibujarOverlay();
       if (!usandoVideo && frame % 2 === 0) dibujarDefecto(t);
       if (frame % 3 === 0) dibujarBanner(t);
       const k = Math.floor(t * 5);

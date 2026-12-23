@@ -1015,9 +1015,6 @@ import * as THREE from 'three';
     var c = el('div', 'nvx-cuenta'); p.appendChild(c);
     contCup = el('div', 'nvx-cup-cont'); p.appendChild(contCup); actualizarContCup();
     [
-      ['deseo', 'Pedir un deseo'],
-      ['enlace', 'Dedicar mensaje'],
-      ['qr', 'Compartir / QR'],
       ['creditos', 'Créditos'],
       ['ayuda', 'Ayuda']
     ].forEach(function (a) {
